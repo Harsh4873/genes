@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { RefreshCw, TriangleAlert } from 'lucide-react';
 import type { Dataset } from './lib/types';
 import { loadDataset } from './lib/dataset';
-import { href, useRoute } from './lib/router';
+import { href, replaceRoute, useRoute } from './lib/router';
+import { SELECTION_VISIBLE } from './lib/selectionVisibility';
 import { Layout } from './components/Layout';
 import { Home } from './pages/Home';
 import { Browser } from './pages/Browser';
@@ -44,13 +45,18 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (!SELECTION_VISIBLE && route.path === 'selection') {
+      document.title = 'Overview · MtbScope';
+      replaceRoute('home');
+      return;
+    }
     const label =
       route.path === 'gene' && route.params.id
         ? route.params.id
         : route.path === 'home'
           ? 'Overview'
           : route.path === 'selection'
-            ? 'Selection Lab'
+            ? (SELECTION_VISIBLE ? 'Selection Lab' : 'Overview')
             : route.path === 'lookup'
               ? 'GeneLookup'
               : route.path;
@@ -91,7 +97,7 @@ export default function App() {
         page = <GeneLookup dataset={dataset} />;
         break;
       case 'selection':
-        page = <SelectionLab dataset={dataset} />;
+        page = SELECTION_VISIBLE ? <SelectionLab dataset={dataset} /> : <Home dataset={dataset} />;
         break;
       case 'compare':
         page = <Compare dataset={dataset} />;

@@ -3,7 +3,12 @@ import type { Gene } from '../src/lib/types';
 import {
   doiUrlFor,
   geneQuery,
+  genesQuery,
+  keywordTokens,
   literatureElsewhere,
+  literatureSearch,
+  literatureSets,
+  MAX_LITERATURE_GENES,
   pmcUrlFor,
   pubmedUrlFor,
   termQuery,
@@ -40,8 +45,26 @@ describe('literature query builders', () => {
     expect(geneQuery(dnaA, 'title-abstract', 'rifampin')).toBe(
       '(TITLE_ABS:"Rv0001" OR TITLE_ABS:"dnaA" OR TITLE_ABS:"P9WNW3") AND (tuberculosis OR mycobacterium) AND TITLE_ABS:"rifampin"',
     );
+    expect(genesQuery([dnaA], 'title-abstract', 'rifampin')).toBe(geneQuery(dnaA, 'title-abstract', 'rifampin'));
     expect(geneQuery(dnaA, 'full-text', 'rifampin essential')).toContain('"rifampin"');
     expect(geneQuery(dnaA, 'full-text', 'rifampin essential')).toContain('"essential"');
+    expect(geneQuery(dnaA, 'full-text', 'rifampin essential')).toContain(' AND ');
+  });
+
+  it('ORs two genes and ANDs two keywords', () => {
+    const katG = g({ orf: 'Rv1908c', gene: 'katG', uniprot: 'P9WIE5' });
+    expect(genesQuery([dnaA, katG], 'title-abstract', 'rifampin essential')).toBe(
+      '((TITLE_ABS:"Rv0001" OR TITLE_ABS:"dnaA" OR TITLE_ABS:"P9WNW3") OR (TITLE_ABS:"Rv1908c" OR TITLE_ABS:"katG" OR TITLE_ABS:"P9WIE5")) AND (tuberculosis OR mycobacterium) AND TITLE_ABS:"rifampin" AND TITLE_ABS:"essential"',
+    );
+  });
+
+  it('keeps commas inside a token and does not treat quotes as syntax', () => {
+    expect(keywordTokens('  rifampin   essential  ')).toEqual(['rifampin', 'essential']);
+    expect(keywordTokens(' \n\t ')).toEqual([]);
+    expect(keywordTokens('rifampin, essential')).toEqual(['rifampin,', 'essential']);
+    expect(keywordTokens('"rifampin"')).toEqual(['"rifampin"']);
+    expect(keywordTokens('"rifampin essential"')).toEqual(['"rifampin', 'essential"']);
+    expect(geneQuery(dnaA, 'title-abstract', 'rifampin, essential')).toContain('TITLE_ABS:"rifampin,"');
   });
 
   it('builds an organism-scoped term query when there is no gene', () => {
@@ -144,5 +167,202 @@ describe('geneLiterature merge', () => {
     expect(result.papers[0]?.origins).toEqual(['europepmc', 'uniprot']);
     expect(result.papers.some((p) => p.pmid === '99999999')).toBe(true);
     expect(result.backends).toEqual(['europepmc', 'uniprot']);
+  });
+});
+
+describe('literatureSearch', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const dnaA = g({ orf: 'Rv0001', gene: 'dnaA', uniprot: 'P9WNW3' });
+  const katG = g({ orf: 'Rv1908c', gene: 'katG', uniprot: 'P9WIE5' });
+
+  function epmcBody() {
+    return {
+      hitCount: 7,
+      resultList: {
+        result: [
+          {
+            id: '1',
+            source: 'MED',
+            pmid: '111',
+            title: 'Europe PMC paper about dnaA',
+            citedByCount: 9,
+            doi: '10.1000/epmc',
+          },
+        ],
+      },
+    };
+  }
+
+  it('queries Europe PMC for both genes and both keywords, UniProt per accession, and OpenAlex once', async () => {
+    const urls: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      urls.push(url);
+      if (url.includes('europepmc')) return { ok: true, json: async () => epmcBody() } as Response;
+      if (url.includes('uniprot.org')) return { ok: true, json: async () => ({ references: [] }) } as Response;
+      if (url.includes('openalex.org')) {
+        return {
+          ok: true,
+          json: async () => ({
+            results: [
+              {
+                id: 'https://openalex.org/W1',
+                doi: 'https://doi.org/10.2000/new',
+                title: 'dnaA and katG in tuberculosis',
+                publication_year: 2024,
+                cited_by_count: 1,
+                authorships: [{ author: { display_name: 'A. Author' } }],
+                primary_location: { source: { display_name: 'Journal' } },
+                open_access: { is_oa: true },
+                ids: { doi: 'https://doi.org/10.2000/new' },
+                abstract_inverted_index: { rifampin: [0], essential: [1] },
+              },
+              {
+                id: 'https://openalex.org/W2',
+                title: 'Unrelated tuberculosis paper',
+                publication_year: 2020,
+                cited_by_count: 3,
+                abstract_inverted_index: { tuberculosis: [0] },
+              },
+              {
+                id: 'https://openalex.org/W3',
+                title: 'dnaA tuberculosis',
+                publication_year: 2021,
+                cited_by_count: 2,
+                abstract_inverted_index: { rifampin: [0] },
+              },
+            ],
+          }),
+        } as Response;
+      }
+      throw new Error(url);
+    }));
+
+    const result = await literatureSearch([dnaA, katG], 'rifampin essential', { limit: 25, sort: 'relevance' });
+    const epmc = urls.find((url) => url.includes('europepmc'));
+    expect(epmc).toBeTruthy();
+    const query = new URL(epmc!).searchParams.get('query') ?? '';
+    expect(query).toContain('Rv0001');
+    expect(query).toContain('Rv1908c');
+    expect(query).toContain('dnaA');
+    expect(query).toContain('katG');
+    expect(query).toContain('TITLE_ABS:"rifampin"');
+    expect(query).toContain('TITLE_ABS:"essential"');
+    const uniprot = urls.filter((url) => url.includes('uniprot.org'));
+    expect(uniprot.some((url) => url.includes('P9WNW3'))).toBe(true);
+    expect(uniprot.some((url) => url.includes('P9WIE5'))).toBe(true);
+    const alex = urls.filter((url) => url.includes('openalex.org'));
+    expect(alex).toHaveLength(1);
+    const alexUrl = new URL(alex[0]);
+    const search = alexUrl.searchParams.get('search') ?? '';
+    expect(search).toContain('dnaA');
+    expect(search).toContain('katG');
+    expect(search).toContain('rifampin');
+    expect(search).toContain('essential');
+    expect(search).toContain('tuberculosis');
+    expect(alexUrl.searchParams.get('per-page')).toBe('25');
+    expect(alexUrl.searchParams.get('select')).toContain('abstract_inverted_index');
+    expect(alexUrl.searchParams.get('mailto')).toBeNull();
+    expect(alexUrl.toString().toLowerCase()).not.toContain('mailto');
+    expect(result.count).toBe(7);
+    expect(result.papers.some((paper) => paper.doi === '10.2000/new')).toBe(true);
+    expect(result.papers.some((paper) => paper.title.startsWith('Unrelated'))).toBe(false);
+    expect(result.papers.some((paper) => paper.title === 'dnaA tuberculosis')).toBe(false);
+    expect(result.papers[0]?.pmid).toBe('111');
+  });
+
+  it('returns Europe PMC papers when OpenAlex responds 429', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('europepmc')) return { ok: true, json: async () => epmcBody() } as Response;
+      if (url.includes('uniprot.org')) return { ok: true, json: async () => ({ references: [] }) } as Response;
+      if (url.includes('openalex.org')) {
+        return {
+          ok: false,
+          status: 429,
+          json: async () => {
+            throw new Error('should not read a 429 body');
+          },
+        } as unknown as Response;
+      }
+      throw new Error(url);
+    }));
+
+    const result = await literatureSearch([dnaA], '', { sort: 'cited' });
+    expect(result.papers.map((paper) => paper.pmid)).toEqual(['111']);
+    expect(result.count).toBe(7);
+    expect(result.backends).toEqual(['europepmc']);
+  });
+
+  it('caps UniProt fan-out at 12 genes', async () => {
+    const urls: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      urls.push(url);
+      if (url.includes('europepmc')) return { ok: true, json: async () => epmcBody() } as Response;
+      if (url.includes('uniprot.org')) return { ok: true, json: async () => ({ references: [] }) } as Response;
+      if (url.includes('openalex.org')) return { ok: true, json: async () => ({ results: [] }) } as Response;
+      throw new Error(url);
+    }));
+
+    const genes = Array.from({ length: MAX_LITERATURE_GENES + 1 }, (_, index) => g({
+      orf: `Rv${String(index + 1).padStart(4, '0')}`,
+      gene: `g${index}`,
+      uniprot: `P9${String.fromCharCode(65 + index)}AA${index % 10}`,
+    }));
+    await literatureSearch(genes, '', { sort: 'cited' });
+    const uniprot = urls.filter((url) => url.includes('uniprot.org'));
+    expect(uniprot).toHaveLength(MAX_LITERATURE_GENES);
+    const query = new URL(urls.find((url) => url.includes('europepmc'))!).searchParams.get('query') ?? '';
+    expect(query).not.toContain('Rv0013');
+    expect(urls.filter((url) => url.includes('openalex.org'))).toHaveLength(1);
+  });
+
+  it('reuses one UniProt pass and one OpenAlex request across the three sets', async () => {
+    const urls: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      urls.push(url);
+      if (url.includes('europepmc')) return { ok: true, json: async () => epmcBody() } as Response;
+      if (url.includes('P9WIE5')) return { ok: false, status: 500, json: async () => ({}) } as Response;
+      if (url.includes('uniprot.org')) {
+        return {
+          ok: true,
+          json: async () => ({
+            references: [
+              {
+                citation: {
+                  title: 'dnaA only',
+                  citationCrossReferences: [{ database: 'PubMed', id: '222' }],
+                },
+              },
+              {
+                citation: {
+                  title: 'katG rifampin essential',
+                  citationCrossReferences: [{ database: 'PubMed', id: '333' }],
+                },
+              },
+            ],
+          }),
+        } as Response;
+      }
+      if (url.includes('openalex.org')) return { ok: true, json: async () => ({ results: [] }) } as Response;
+      throw new Error(url);
+    }));
+
+    const result = await literatureSets([dnaA, katG], 'rifampin essential', { limit: 5, sort: 'relevance' });
+    expect(result.single).toBeNull();
+    expect(urls.filter((url) => url.includes('openalex.org'))).toHaveLength(1);
+    expect(urls.filter((url) => url.includes('uniprot.org'))).toHaveLength(2);
+    expect(urls.filter((url) => url.includes('europepmc.org') || url.includes('europepmc'))).toHaveLength(3);
+    expect(result.sets?.combined.papers.some((paper) => paper.pmid === '111')).toBe(true);
+    expect(result.sets?.combined.papers.some((paper) => paper.pmid === '333')).toBe(true);
+    expect(result.sets?.combined.papers.some((paper) => paper.pmid === '222')).toBe(false);
+    expect(result.sets?.gene.papers.some((paper) => paper.pmid === '222')).toBe(true);
+    expect(result.sets?.gene.papers.some((paper) => paper.pmid === '333')).toBe(true);
+    expect(result.sets?.combined.count).toBe(7);
   });
 });

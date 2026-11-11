@@ -4,6 +4,7 @@ import type { Dataset, Gene } from '../lib/types';
 import { category } from '../lib/categories';
 import { EXTERNAL_LINKS } from '../lib/external';
 import { href } from '../lib/router';
+import { SELECTION_VISIBLE } from '../lib/selectionVisibility';
 import { fmtCoord, fmtInt } from '../lib/format';
 import { compareStore, useCompare } from '../lib/compareStore';
 import { annotationRows, formatPnps } from '../lib/portalEnrichment';
@@ -52,7 +53,7 @@ export function GeneDetail({ dataset, orf }: { dataset: Dataset; orf: string }) 
           <p className="dim">That identifier isn't in the H37Rv catalog. Try a search from the top bar, or look it up as a paper term.</p>
           <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap', marginTop: 12 }}>
             <a className="btn" href={href('browse')}><ArrowLeft size={15} /> Back to browser</a>
-            <a className="btn btn-primary" href={href(`lookup?q=${encodeURIComponent(orf)}`)}>Search GeneLookup</a>
+            <a className="btn btn-primary" href={href(`lookup?term=${encodeURIComponent(orf)}`)}>Search GeneLookup</a>
           </div>
         </div>
       </div>
@@ -268,11 +269,13 @@ export function GeneDetail({ dataset, orf }: { dataset: Dataset; orf: string }) 
                   fallback={<OmegaPlot series={d.positiveSelection.series} orf={gene.orf} />}
                 />
               </div>
-              <p className="dim" style={{ fontSize: 13, margin: '14px 0 0' }}>
-                Open this gene in the{' '}
-                <a className="accent" href={href(`selection?gene=${gene.orf}`)}>Selection Lab</a> for its cohort comparison
-                (passphrase required).
-              </p>
+              {SELECTION_VISIBLE ? (
+                <p className="dim" style={{ fontSize: 13, margin: '14px 0 0' }}>
+                  Open this gene in the{' '}
+                  <a className="accent" href={href(`selection?gene=${gene.orf}`)}>Selection Lab</a> for its cohort comparison
+                  (passphrase required).
+                </p>
+              ) : null}
             </div>
           </div>
         </div>

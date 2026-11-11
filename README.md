@@ -15,9 +15,10 @@ search, multi-facet browsing, and a side-by-side panel for four or more genes at
   amino-acid sequence, and live links to Mycobrowser, the TB Genome Portal, KEGG, UniProt, STRING, AlphaFold and NCBI.
 - **Comparison panel** — pin up to eight genes into aligned columns and read their annotations, location, length, pN/pS,
   positive selection, TMHMM and omega plots and sequences together. Shareable and bookmarkable by URL.
-- **GeneLookup** (`/genes/#/lookup`) — look a gene up, read its literature, and rank the genome by what is worth
-  investigating; see below.
-- **Selection Lab** (`/genes/selection/`) — a differential-selection workspace over the whole genome; see below.
+- **GeneLookup** (`/genes/#/lookup`) — pick genes and keywords in two fields, read the literature, and rank the genome
+  on public signals; see below.
+- **Selection Lab** — differential-selection workspace kept in the repo. It is hidden on the published site while
+  `SELECTION_VISIBLE` is false; see below.
 - **Light / dark themes**, responsive layout, no backend and no tracking.
 
 ## GeneLookup
@@ -25,20 +26,45 @@ search, multi-facet browsing, and a side-by-side panel for four or more genes at
 Look up any of the 4,018 genes by symbol, locus tag or product, read what has been published about it, and rank the whole
 genome by how much a gene is worth your time.
 
-**Literature** comes from Europe PMC (PubMed and PMC records, ranked, with PMID / PMCID / DOI deep-links) plus UniProt curated
-citations when the gene has an accession. The gene's identifiers — ORF, symbol, and UniProt accession — are paired with the organism and
-scoped to title and abstract. The scoping is the whole trick: unscoped, `relA` returns 10,390 hits that are mostly reference lists; scoped, it
-returns 214 papers actually about the gene. Scoping too hard would bury rarely-named loci, so when the scoped query finds
-nothing the search widens to full text rather than reporting an empty literature — `Rv0205` goes from 0 papers to 3.
+The form has two fields. **Genes** is a typeahead over the catalog; chosen genes become removable chips (ORF and symbol),
+up to 12. **Keywords** is free text. A search runs from the committed URL: when the page loads with a query, when Search
+literature is clicked, when Enter is pressed in the keyword field, and when the sort changes. Typing does not fetch.
 
-A query can mix a catalog gene with an extra term (`Rv0001 rifampin`, `rpoB essential`). Tokens that match the catalog still
-find the gene; tokens that match nothing are passed through to the paper query. A term with no gene at all (`essential`) searches
-papers without requiring a catalog hit. With a gene plus a term, the combined papers lead and the gene-only and term-only counts
-sit one click away, so a zero combined result still shows what each half matches.
+One gene is written as `gene=Rv0290`, so existing links keep working. Two or more are `genes=Rv0001,Rv1908c`. Keywords are
+`term=`. An old mixed `q=` bookmark is ignored and does not run a search.
 
-**GenePrioritize** scores every gene on eight signals: selection strength (ω), statistical significance, mutation count and
-cohort difference from the diabetes study; lineage selection, literature volume, pathway interest and annotation confidence
-from public data. Scoring uses fixed default weights; the table exports as CSV.
+**Literature** is three public clients, called from the browser:
+
+- **Europe PMC** (PubMed and PMC) is the ranked list and the displayed count. The query ORs the selected genes, ANDs the
+  keyword tokens, and ANDs `(tuberculosis OR mycobacterium)`. Each gene is the OR of its ORF, symbol, and UniProt
+  accession, scoped to title and abstract. Keyword tokens are quoted only in that API query. Unscoped, `relA` returns
+  10,390 hits that are mostly reference lists; scoped, it returns 214 papers actually about the gene. When the scoped
+  query finds nothing, the search widens to full text rather than reporting an empty literature — `Rv0205` goes from 0
+  papers to 3.
+- **UniProt** curated citations are fetched once per accession (three at a time) and merged without taking over the
+  ranking. With keywords, the combined list keeps a citation only when every token is in the title. Gene-only results
+  skip that filter. One failed accession does not hide the Europe PMC list.
+- **OpenAlex** adds one works search per committed query. `search` is the gene symbols or ORFs, the keyword tokens, and
+  `tuberculosis`. The abstract is rebuilt from the inverted index, and a work is kept only when the title plus abstract
+  contains a selected gene (skipped when no gene is selected) and every keyword token. New papers are appended after the
+  Europe PMC ranking and deduped by PMID, then DOI, then PMCID, then title. The displayed count stays the Europe PMC hit
+  count. A non-OK response, including 429, or a network failure is ignored. No API key and no contact email are sent.
+
+Keywords split on whitespace. Commas are not separators and quotes are not grouping. `rifampin essential` is two tokens;
+`rifampin, essential` keeps the comma on the first token; `"rifampin"` stays one token, quote characters included.
+
+Genes alone sort by citations. Keywords, alone or with genes, sort by relevance unless the sort is changed. With both,
+three sets stay available — combined, genes only, and keywords only — even when the combined count is zero. Tab labels
+use each gene's symbol, or its ORF when it has none, joined with “or”, plus the keyword string. They do not add quote
+characters around the keywords. The filter note says the papers also mention the tokens joined with “and”.
+
+A gene page uses the same search for its one gene. Literature counts for GenePrioritize stay a single Europe PMC
+title/abstract request and do not call OpenAlex.
+
+**GenePrioritize** scores every gene on eight signals. Four — selection strength (ω), statistical significance, mutation
+count, and cohort difference — come from the diabetes study. The other four — lineage selection, literature volume,
+pathway interest, and annotation confidence — come from public data. Scoring uses fixed default weights; the table
+exports as CSV.
 
 Two rules keep the ranking honest:
 
@@ -52,10 +78,16 @@ Annotation confidence is measured as agreement across the five independent annot
 Portal (TBDB, RefSeq, PATRIC, TubercuList, NCBI), discounted when the sources agree only about not knowing — five databases
 all saying "conserved hypothetical protein" is agreement, but not confidence.
 
-Because half the signals come from public data, **GenePrioritize produces a real ranking with the Selection Lab still
-locked.** The four study signals are padlocked and greyed until the passphrase is entered; the rest work for anyone.
+The published page sets `SELECTION_VISIBLE` to false, so the study pips (ω, sig, mut, coh) and the ω DB, DPD, and Alleles
+columns are omitted, and the CSV download leaves those columns out. The ranking math still treats a missing study signal
+as missing, not zero. Calling `csvOf` without that option still emits the study columns.
+
+Because the public signals are enough to score a gene, **GenePrioritize still ranks the genome while the study is hidden.**
 
 ## Selection Lab
+
+The lab is hidden on the published site while `SELECTION_VISIBLE` is false (`src/lib/selectionVisibility.ts`). Visiting
+`/genes/selection/` or `#/selection` opens the overview. The ciphertext, the route, and the tests stay in the repository.
 
 The Lab compares selection pressure gene by gene between two cohorts of *M. tuberculosis* clinical isolates, across all 4,018
 annotated genes, by three independent methods. The study is unpublished, so the Lab is locked (see "Access control") and this

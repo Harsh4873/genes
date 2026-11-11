@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
   Download,
-  ExternalLink,
   ListOrdered,
   Lock,
   RefreshCw,
@@ -11,13 +10,21 @@ import {
   X,
 } from 'lucide-react';
 import type { CategoryId, Dataset, Gene } from '../lib/types';
-import { CATEGORIES, category } from '../lib/categories';
+import { CATEGORIES } from '../lib/categories';
 import { href, navigate, replaceRoute, useRoute } from '../lib/router';
-import { searchGenesParsed } from '../lib/search';
+import { searchGenes } from '../lib/search';
 import { loadSelection, unlockedSelection, type SelectionDataset } from '../lib/selection';
 import { LockedError, passphraseStore } from '../lib/lockbox';
 import { loadPortalEnrichment, type PortalGeneEnrichment } from '../lib/portalEnrichment';
-import { geneLiterature, literatureCounts, termLiterature, type GeneLiterature, type LiteratureSort } from '../lib/literature';
+import {
+  keywordTokens,
+  literatureCounts,
+  literatureSets,
+  MAX_LITERATURE_GENES,
+  type GeneLiterature,
+  type LiteratureSets,
+  type LiteratureSort,
+} from '../lib/literature';
 import {
   SIGNAL_META,
   csvOf,
@@ -26,7 +33,7 @@ import {
   type SignalId,
 } from '../lib/prioritize';
 import { lookupStatePath, parseLookupState, type LookupState } from '../lib/lookupState';
-import { EXTERNAL_LINKS } from '../lib/external';
+import { SELECTION_VISIBLE } from '../lib/selectionVisibility';
 import { CategoryTag, SectionTitle, SourceBadge } from '../components/common';
 import { LiteratureSortToggles, PaperList, paperSetTabs, type PaperSetId } from '../components/Papers';
 
@@ -34,19 +41,42 @@ import { LiteratureSortToggles, PaperList, paperSetTabs, type PaperSetId } from 
 const SHORTLIST = 40;
 const PAGE = 25;
 
+function resolveLookupGenes(ids: readonly string[], byOrf: Map<string, Gene>): Gene[] {
+  const out: Gene[] = [];
+  for (const id of ids) {
+    const gene = byOrf.get(id);
+    if (!gene || out.some((row) => row.orf === gene.orf)) continue;
+    out.push(gene);
+    if (out.length >= MAX_LITERATURE_GENES) break;
+  }
+  return out;
+}
+
+function geneLabel(gene: Gene): string {
+  return gene.gene || gene.orf;
+}
+
 export function GeneLookup({ dataset }: { dataset: Dataset }) {
   const route = useRoute();
   const state = useMemo(() => parseLookupState(route.params), [route.raw]);
+  const resolved = useMemo(
+    () => resolveLookupGenes(state.genes, dataset.byOrf),
+    [state.genes, dataset.byOrf],
+  );
 
-  const [selection, setSelection] = useState<SelectionDataset | null>(unlockedSelection);
+  const [selection, setSelection] = useState<SelectionDataset | null>(SELECTION_VISIBLE ? unlockedSelection : null);
   const [enrichment, setEnrichment] = useState<Map<string, PortalGeneEnrichment> | null>(null);
   const [literature, setLiterature] = useState<Map<string, number>>(() => new Map());
+  const [draftTerm, setDraftTerm] = useState(state.term);
+  const [attempt, setAttempt] = useState(0);
 
   const set = (patch: Partial<LookupState>, history: 'push' | 'replace' = 'push') => {
     const path = lookupStatePath({ ...state, ...patch });
     if (history === 'replace') replaceRoute(path);
     else navigate(path);
   };
+
+  useEffect(() => setDraftTerm(state.term), [state.term]);
 
   useEffect(() => {
     let alive = true;
@@ -62,34 +92,49 @@ export function GeneLookup({ dataset }: { dataset: Dataset }) {
 
   // A passphrase already used in this tab fills the locked signals in silently.
   useEffect(() => {
-    if (selection) return;
+    if (!SELECTION_VISIBLE || selection) return;
     const remembered = passphraseStore.read();
     if (!remembered) return;
     loadSelection(remembered)
       .then(setSelection)
       .catch(() => passphraseStore.clear());
-  }, []);
-
-  const parsedSearch = useMemo(
-    () => (state.q ? searchGenesParsed(dataset.genes, state.q, 12) : null),
-    [dataset.genes, state.q],
-  );
-  const hits = parsedSearch?.hits ?? [];
-  const typedExtra = parsedSearch?.parsed.extraTerms ?? '';
-  const gene = state.gene ? dataset.byOrf.get(state.gene) ?? null : null;
-  const extraTerms = (state.term || (!gene ? typedExtra : '')).trim();
+  }, [selection]);
 
   const ranked = useMemo(
     () =>
       rankGenes({
         genes: dataset.genes,
-        selection: selection?.byOrf ?? null,
+        selection: SELECTION_VISIBLE ? selection?.byOrf ?? null : null,
         enrichment,
         literature,
         pathways: state.pathways,
       }),
     [dataset.genes, selection, enrichment, literature, state.pathways],
   );
+
+  const atCap = resolved.length >= MAX_LITERATURE_GENES;
+  const hasQuery = resolved.length > 0 || keywordTokens(state.term).length > 0;
+  const sole = resolved.length === 1 ? resolved[0] : null;
+
+  const writeGenes = (genes: Gene[]) => {
+    set({ genes: genes.map((gene) => gene.orf), page: 0 });
+  };
+
+  const addGene = (gene: Gene) => {
+    if (atCap || resolved.some((row) => row.orf === gene.orf)) return;
+    writeGenes([...resolved, gene]);
+  };
+
+  const removeGene = (orf: string) => {
+    writeGenes(resolved.filter((gene) => gene.orf !== orf));
+  };
+
+  const commitKeywords = (raw: string) => {
+    const term = keywordTokens(raw).join(' ');
+    setDraftTerm(term);
+    set({ genes: resolved.map((gene) => gene.orf), term, page: 0 });
+    setAttempt((n) => n + 1);
+  };
 
   return (
     <div className="container">
@@ -99,75 +144,75 @@ export function GeneLookup({ dataset }: { dataset: Dataset }) {
             <BookOpen size={22} style={{ color: 'var(--accent)' }} aria-hidden /> GeneLookup
           </h1>
           <p className="dim" style={{ marginTop: 6, maxWidth: 720 }}>
-            Look up any of the {dataset.count.toLocaleString()} H37Rv genes and read what has been published about it —
-            then rank the whole genome by what makes a gene worth your time. Add a term after a gene
-            (<span className="mono">Rv0001 rifampin</span>, <span className="mono">katG essential</span>) to filter papers.
+            Look up any of the {dataset.count.toLocaleString()} H37Rv genes and read what has been published.
+            Pick genes in one field and keywords such as rifampin or essential in the other, then search the literature.
           </p>
         </div>
       </div>
 
-      <div className="card card-pad lookup-search">
-        <div className="search-input-wrap">
-          <Search size={16} aria-hidden />
-          <input
-            value={state.q}
-            onChange={(e) => set({ q: e.target.value, page: 0 }, 'replace')}
-            placeholder="Rv0001 rifampin, katG, PPE, essential…"
-            aria-label="Search genes, optionally with an extra paper term"
-            spellCheck={false}
-          />
-          {state.q ? (
-            <button type="button" className="inline-clear" onClick={() => set({ q: '' }, 'replace')} aria-label="Clear search">
-              <X size={15} />
-            </button>
-          ) : null}
-        </div>
+      <form
+        className="card card-pad lookup-search"
+        onSubmit={(event) => {
+          event.preventDefault();
+          commitKeywords(draftTerm);
+        }}
+      >
+        <LookupFields
+          genes={dataset.genes}
+          selected={resolved}
+          atCap={atCap}
+          draftTerm={draftTerm}
+          onDraftTerm={setDraftTerm}
+          onAdd={addGene}
+        />
 
-        {state.q && !hits.length ? (
-          <p className="dim" style={{ margin: '10px 2px 0', fontSize: 13.5 }}>
-            {typedExtra && !parsedSearch?.parsed.catalogQuery
-              ? <>Nothing in the catalog is named “{state.q}”. Papers below are for that term in <i>M. tuberculosis</i>.</>
-              : <>Nothing in the catalog matches “{state.q}”.</>}
-          </p>
-        ) : null}
-
-        {typedExtra && hits.length ? (
-          <p className="dim" style={{ margin: '10px 2px 0', fontSize: 13.5 }}>
-            Showing genes for “{parsedSearch?.parsed.catalogQuery}”. Papers will include “{typedExtra}”.
-          </p>
-        ) : null}
-
-        {hits.length ? (
-          <div className="gene-hits">
-            {hits.map((hit) => (
+        {resolved.length ? (
+          <div className="chip-row" aria-label="Selected genes">
+            {resolved.map((gene) => (
               <button
-                key={hit.gene.orf}
+                key={gene.orf}
                 type="button"
-                className="gene-hit"
-                onClick={() => set({ gene: hit.gene.orf, term: typedExtra, q: '' })}
+                className="chip"
+                onClick={() => removeGene(gene.orf)}
+                aria-label={`Remove ${gene.orf}${gene.gene ? ` ${gene.gene}` : ''}`}
               >
-                <span className="gene-hit-name">
-                  <span className="mono">{hit.gene.orf}</span>
-                  {hit.gene.gene ? <b>{hit.gene.gene}</b> : null}
-                </span>
-                <span className="gene-hit-annot">{hit.gene.annotation}</span>
+                <span className="mono">{gene.orf}</span>
+                {gene.gene ? <span style={{ color: 'var(--accent-strong)' }}>{gene.gene}</span> : null}
+                <X size={12} aria-hidden />
               </button>
             ))}
           </div>
         ) : null}
-      </div>
 
-      {gene ? (
-        <GenePanel
-          gene={gene}
-          extraTerms={state.term}
-          selection={selection}
-          enrichment={enrichment?.get(gene.orf) ?? null}
-          onClose={() => set({ gene: '', term: '' })}
-          onUnlocked={setSelection}
-        />
-      ) : extraTerms && !hits.length ? (
-        <TermPanel term={extraTerms} />
+        <div className="lookup-actions">
+          <button className="btn btn-primary" type="submit">
+            <Search size={15} aria-hidden /> Search literature
+          </button>
+        </div>
+      </form>
+
+      {hasQuery ? (
+        <section className="card card-pad gene-panel-card">
+          {sole ? (
+            <SingleGeneSummary
+              gene={sole}
+              enrichment={enrichment?.get(sole.orf) ?? null}
+              selection={SELECTION_VISIBLE ? selection : null}
+              onUnlocked={setSelection}
+            />
+          ) : null}
+          {resolved.length > 1 ? (
+            <div className="chip-row" aria-label="Gene pages">
+              {resolved.map((gene) => (
+                <a key={gene.orf} className="chip" href={href(`gene/${gene.orf}`)}>
+                  <span className="mono">{gene.orf}</span>
+                  {gene.gene ? <span style={{ color: 'var(--accent-strong)' }}>{gene.gene}</span> : null}
+                </a>
+              ))}
+            </div>
+          ) : null}
+          <CommittedLiterature genes={resolved} term={state.term} attempt={attempt} />
+        </section>
       ) : null}
 
       <Prioritize
@@ -175,10 +220,161 @@ export function GeneLookup({ dataset }: { dataset: Dataset }) {
         state={state}
         onPathways={(pathways) => set({ pathways, page: 0 })}
         onPage={(page) => set({ page })}
-        onPick={(orf) => set({ gene: orf, term: extraTerms })}
+        onPick={addGene}
         onLiterature={setLiterature}
         literature={literature}
       />
+    </div>
+  );
+}
+
+function LookupFields({
+  genes,
+  selected,
+  atCap,
+  draftTerm,
+  onDraftTerm,
+  onAdd,
+}: {
+  genes: Gene[];
+  selected: Gene[];
+  atCap: boolean;
+  draftTerm: string;
+  onDraftTerm: (value: string) => void;
+  onAdd: (gene: Gene) => void;
+}) {
+  const [draft, setDraft] = useState('');
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const id = useId();
+  const listboxId = `${id}-genes`;
+  const selectedIds = useMemo(() => new Set(selected.map((gene) => gene.orf)), [selected]);
+  const hits = useMemo(() => {
+    if (atCap || !draft.trim()) return [];
+    return searchGenes(genes, draft, 8).filter((hit) => !selectedIds.has(hit.gene.orf));
+  }, [atCap, draft, genes, selectedIds]);
+
+  useEffect(() => setActive(0), [draft]);
+
+  useEffect(() => {
+    const onDoc = (event: MouseEvent) => {
+      if (boxRef.current && !boxRef.current.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', onDoc);
+    return () => document.removeEventListener('mousedown', onDoc);
+  }, []);
+
+  const choose = (gene: Gene) => {
+    setDraft('');
+    setOpen(false);
+    onAdd(gene);
+  };
+
+  const onGeneKey = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      setOpen(true);
+      setActive((index) => (hits.length ? (open ? (index + 1) % hits.length : 0) : 0));
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      setOpen(true);
+      setActive((index) => (hits.length ? (open ? (index - 1 + hits.length) % hits.length : hits.length - 1) : 0));
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      if (open && hits[active]) choose(hits[active].gene);
+    } else if (event.key === 'Escape') {
+      setOpen(false);
+    }
+  };
+
+  const showHits = open && draft.trim() && !atCap;
+  const activeOptionId = showHits && hits[active] ? `${id}-option-${hits[active].gene.orf}` : undefined;
+
+  return (
+    <div className="lookup-fields">
+      <div ref={boxRef}>
+        <label className="lookup-label" htmlFor={`${id}-gene-input`}>Genes</label>
+        <div className="search-input-wrap">
+          <Search size={16} aria-hidden />
+          <input
+            id={`${id}-gene-input`}
+            value={draft}
+            onChange={(event) => {
+              setDraft(event.target.value);
+              setOpen(Boolean(event.target.value.trim()));
+            }}
+            onFocus={() => draft.trim() && setOpen(true)}
+            onKeyDown={onGeneKey}
+            placeholder="Rv number, symbol, or product"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={Boolean(showHits)}
+            aria-controls={listboxId}
+            aria-activedescendant={activeOptionId}
+            aria-label="Genes"
+            spellCheck={false}
+            autoComplete="off"
+          />
+          {draft ? (
+            <button type="button" className="inline-clear" onClick={() => { setDraft(''); setOpen(false); }} aria-label="Clear gene text">
+              <X size={15} />
+            </button>
+          ) : null}
+        </div>
+        {atCap ? (
+          <p className="dim lookup-cap">A search can include up to {MAX_LITERATURE_GENES} genes.</p>
+        ) : null}
+        {showHits ? (
+          hits.length ? (
+            <div id={listboxId} className="gene-hits" role="listbox" aria-label="Gene suggestions">
+              {hits.map((hit, index) => (
+                <button
+                  key={hit.gene.orf}
+                  id={`${id}-option-${hit.gene.orf}`}
+                  type="button"
+                  className={`gene-hit${index === active ? ' active' : ''}`}
+                  role="option"
+                  aria-selected={index === active}
+                  onMouseEnter={() => setActive(index)}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => choose(hit.gene)}
+                >
+                  <span className="gene-hit-name">
+                    <span className="mono">{hit.gene.orf}</span>
+                    {hit.gene.gene ? <b>{hit.gene.gene}</b> : null}
+                  </span>
+                  <span className="gene-hit-annot">{hit.gene.annotation}</span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="dim" style={{ margin: '10px 2px 0', fontSize: 13.5 }}>
+              No catalog gene matches that text.
+            </p>
+          )
+        ) : null}
+      </div>
+
+      <div>
+        <label className="lookup-label" htmlFor={`${id}-keyword-input`}>Keywords</label>
+        <div className="search-input-wrap">
+          <input
+            id={`${id}-keyword-input`}
+            value={draftTerm}
+            onChange={(event) => onDraftTerm(event.target.value)}
+            placeholder="rifampin essential"
+            aria-label="Keywords"
+            spellCheck={false}
+            autoComplete="off"
+          />
+          {draftTerm ? (
+            <button type="button" className="inline-clear" onClick={() => onDraftTerm('')} aria-label="Clear keywords">
+              <X size={15} />
+            </button>
+          ) : null}
+        </div>
+      </div>
     </div>
   );
 }
@@ -191,8 +387,9 @@ function SignalUnlock({ onUnlocked }: { onUnlocked: (data: SelectionDataset) => 
   return (
     <form
       className="signal-unlock"
-      onSubmit={(e) => {
-        e.preventDefault();
+      onSubmit={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
         const trimmed = value.trim();
         if (!trimmed || busy) return;
         setBusy(true);
@@ -227,7 +424,7 @@ function SignalUnlock({ onUnlocked }: { onUnlocked: (data: SelectionDataset) => 
           autoComplete="current-password"
           spellCheck={false}
           value={value}
-          onChange={(e) => setValue(e.target.value)}
+          onChange={(event) => setValue(event.target.value)}
           placeholder="Passphrase"
           disabled={busy}
         />
@@ -244,116 +441,21 @@ function fmt(value: number | null | undefined, digits: number): string {
   return value === null || value === undefined || Number.isNaN(value) ? '—' : value.toFixed(digits);
 }
 
-function TermPanel({ term }: { term: string }) {
-  const [papers, setPapers] = useState<GeneLiterature | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [sort, setSort] = useState<LiteratureSort>('relevance');
-
-  useEffect(() => {
-    const controller = new AbortController();
-    setPapers(null);
-    setError(null);
-    setBusy(true);
-    termLiterature(term, { limit: 25, sort, signal: controller.signal })
-      .then(setPapers)
-      .catch((e: unknown) => {
-        if (controller.signal.aborted) return;
-        setError(e instanceof Error ? e.message : String(e));
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setBusy(false);
-      });
-    return () => controller.abort();
-  }, [term, sort]);
-
-  return (
-    <section className="card card-pad gene-panel-card">
-      <div className="gene-panel-head">
-        <div>
-          <h2>Papers for “{term}”</h2>
-          <p className="dim">No catalog gene matched that token, so this is an organism-scoped literature search.</p>
-        </div>
-      </div>
-      <LiteratureSortToggles value={sort} onChange={setSort} />
-      <PaperList
-        papers={papers}
-        busy={busy}
-        error={error}
-        extraTerms={term}
-        gene={null}
-        empty={`No papers pairing “${term}” with tuberculosis / mycobacterium.`}
-      />
-    </section>
-  );
-}
-
-interface PaperTrio {
-  combined: GeneLiterature;
-  gene: GeneLiterature;
-  terms: GeneLiterature;
-}
-
-function GenePanel({
+function SingleGeneSummary({
   gene,
-  extraTerms,
-  selection,
   enrichment,
-  onClose,
+  selection,
   onUnlocked,
 }: {
   gene: Gene;
-  extraTerms: string;
-  selection: SelectionDataset | null;
   enrichment: PortalGeneEnrichment | null;
-  onClose: () => void;
+  selection: SelectionDataset | null;
   onUnlocked: (data: SelectionDataset) => void;
 }) {
-  const [papers, setPapers] = useState<GeneLiterature | null>(null);
-  const [trio, setTrio] = useState<PaperTrio | null>(null);
-  const [view, setView] = useState<PaperSetId>('combined');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [sort, setSort] = useState<LiteratureSort>(extraTerms ? 'relevance' : 'cited');
   const row = selection?.byOrf.get(gene.orf) ?? null;
-  const activeCount = extraTerms && trio ? trio[view].count : (papers?.count ?? 0);
-
-  useEffect(() => {
-    setSort(extraTerms ? 'relevance' : 'cited');
-    setView('combined');
-  }, [gene.orf, extraTerms]);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    setPapers(null);
-    setTrio(null);
-    setError(null);
-    setBusy(true);
-    const failed = (e: unknown) => {
-      if (controller.signal.aborted) return;
-      setError(e instanceof Error ? e.message : String(e));
-    };
-    const done = () => {
-      if (!controller.signal.aborted) setBusy(false);
-    };
-    if (!extraTerms) {
-      geneLiterature(gene, { limit: 25, sort, signal: controller.signal }).then(setPapers, failed).finally(done);
-    } else {
-      void Promise.all([
-        geneLiterature(gene, { limit: 25, extraTerms, sort, signal: controller.signal }),
-        geneLiterature(gene, { limit: 25, sort, signal: controller.signal }),
-        termLiterature(extraTerms, { limit: 25, sort, signal: controller.signal }),
-      ])
-        .then(([combined, geneOnly, termsOnly]) => {
-          if (!controller.signal.aborted) setTrio({ combined, gene: geneOnly, terms: termsOnly });
-        }, failed)
-        .finally(done);
-    }
-    return () => controller.abort();
-  }, [gene, extraTerms, sort]);
-
+  const showLineage = Boolean(enrichment?.pnps) || enrichment?.omegaPeak !== undefined;
   return (
-    <section className="card card-pad gene-panel-card">
+    <div>
       <div className="gene-panel-head">
         <div>
           <h2>
@@ -368,19 +470,16 @@ function GenePanel({
               {gene.strand}
               {Math.round(gene.start / 1000)}k
             </span>
-            <a className="chip" href={href(`gene/${gene.orf}`)}>
-              Full gene page
-            </a>
-            {extraTerms ? <span className="chip-static">papers + {extraTerms}</span> : null}
+            <a className="chip" href={href(`gene/${gene.orf}`)}>Full gene page</a>
+            {SELECTION_VISIBLE ? (
+              <a className="chip" href={href(`selection?gene=${gene.orf}`)}>Selection Lab</a>
+            ) : null}
           </div>
         </div>
-        <button type="button" className="icon-btn" onClick={onClose} aria-label="Close gene">
-          <X size={16} aria-hidden />
-        </button>
       </div>
 
-      <div className="gene-panel-grid2">
-        <div>
+      {SELECTION_VISIBLE ? (
+        <>
           <SectionTitle aside={<SourceBadge kind="study" compact />}>Selection in diabetes</SectionTitle>
           {row ? (
             <dl className="kv kv-selection">
@@ -402,100 +501,116 @@ function GenePanel({
           ) : (
             <SignalUnlock onUnlocked={onUnlocked} />
           )}
+        </>
+      ) : null}
 
-          {enrichment?.pnps || enrichment?.omegaPeak !== undefined ? (
-            <>
-              <SectionTitle aside={<SourceBadge kind="reference" compact />}>Lineage selection</SectionTitle>
-              <dl className="kv kv-lineage">
-                <dt>pN/pS overall</dt>
-                <dd className="tabnum">{fmt(enrichment.pnps?.overall, 3)}</dd>
-                <dt>ω peak</dt>
-                <dd className="tabnum">{fmt(enrichment.omegaPeak, 2)}</dd>
-                <dt>Portal call</dt>
-                <dd>{enrichment.underSelection ? 'Under selection' : 'Not flagged'}</dd>
-              </dl>
-            </>
-          ) : null}
+      {showLineage && enrichment ? (
+        <>
+          <SectionTitle aside={<SourceBadge kind="reference" compact />}>Lineage selection</SectionTitle>
+          <dl className="kv kv-lineage">
+            <dt>pN/pS overall</dt>
+            <dd className="tabnum">{fmt(enrichment.pnps?.overall, 3)}</dd>
+            <dt>ω peak</dt>
+            <dd className="tabnum">{fmt(enrichment.omegaPeak, 2)}</dd>
+            <dt>Portal call</dt>
+            <dd>{enrichment.underSelection ? 'Under selection' : 'Not flagged'}</dd>
+          </dl>
+        </>
+      ) : null}
+    </div>
+  );
+}
 
-          <SectionTitle>Elsewhere</SectionTitle>
-          <div className="gene-links">
-            {EXTERNAL_LINKS.map((link) => (
-              <a
-                key={link.id}
-                className="chip"
-                href={link.href(gene)}
-                title={link.note?.(gene) ?? link.desc}
-                target="_blank"
-                rel="noreferrer noopener"
-              >
-                {link.label} <ExternalLink size={12} aria-hidden />
-              </a>
-            ))}
-            <a className="chip" href={href(`selection?gene=${gene.orf}`)}>
-              Selection Lab
-            </a>
-          </div>
+function CommittedLiterature({ genes, term, attempt }: { genes: Gene[]; term: string; attempt: number }) {
+  const queryKey = `${genes.map((gene) => gene.orf).join(',')}|${term}`;
+  const preferred: LiteratureSort = keywordTokens(term).length ? 'relevance' : 'cited';
+  const [sortOverride, setSortOverride] = useState<{ key: string; sort: LiteratureSort } | null>(null);
+  const sort = sortOverride?.key === queryKey ? sortOverride.sort : preferred;
+  const [viewOverride, setViewOverride] = useState<{ key: string; view: PaperSetId } | null>(null);
+  const view = viewOverride?.key === queryKey ? viewOverride.view : 'combined';
+  const [single, setSingle] = useState<GeneLiterature | null>(null);
+  const [sets, setSets] = useState<LiteratureSets | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setSingle(null);
+    setSets(null);
+    setError(null);
+    setBusy(true);
+    literatureSets(genes, term, { limit: 25, sort, signal: controller.signal })
+      .then((result) => {
+        if (controller.signal.aborted) return;
+        setSingle(result.single);
+        setSets(result.sets);
+      })
+      .catch((reason: unknown) => {
+        if (controller.signal.aborted) return;
+        setError(reason instanceof Error ? reason.message : String(reason));
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setBusy(false);
+      });
+    return () => controller.abort();
+  }, [genes, term, sort, attempt]);
+
+  const active = sets ? sets[view] : single;
+  const label = genes.map(geneLabel).join(' or ');
+  const phrase = keywordTokens(term).join(' and ');
+  const keywordView = sets ? view === 'terms' : genes.length === 0;
+  const geneView = sets ? view === 'gene' : genes.length > 0;
+  let empty: string | undefined;
+  let fullTextNote: string | undefined;
+  if (sets && view === 'combined') {
+    empty = `No papers pair ${label} with ${phrase}.`;
+    if (genes.length > 1) fullTextNote = 'Nothing names these genes in a title or abstract, so these are full-text matches.';
+  } else if (keywordView) {
+    empty = `No papers pairing ${phrase} with tuberculosis or mycobacterium.`;
+    fullTextNote = `Nothing names ${phrase} in a title or abstract, so these are full-text matches.`;
+  } else if (genes.length > 1) {
+    empty = 'Nothing published names these genes yet.';
+    fullTextNote = 'Nothing names these genes in a title or abstract, so these are full-text matches.';
+  }
+
+  return (
+    <div>
+      <SectionTitle
+        aside={active && active.count > 0 ? <span className="pane-count">{active.count.toLocaleString()}</span> : null}
+      >
+        Literature
+      </SectionTitle>
+      <LiteratureSortToggles value={sort} onChange={(next) => setSortOverride({ key: queryKey, sort: next })} />
+      {sets ? (
+        <div className="chip-row" role="group" aria-label="Paper sets">
+          {paperSetTabs(label, term, {
+            combined: sets.combined.count,
+            gene: sets.gene.count,
+            terms: sets.terms.count,
+          }).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              className={`chip${view === tab.id ? ' on' : ''}`}
+              aria-pressed={view === tab.id}
+              onClick={() => setViewOverride({ key: queryKey, view: tab.id })}
+            >
+              {tab.label} <span className="tabnum">{tab.count.toLocaleString()}</span>
+            </button>
+          ))}
         </div>
-
-        <div>
-          <SectionTitle
-            aside={activeCount > 0 ? <span className="pane-count">{activeCount.toLocaleString()}</span> : null}
-          >
-            Literature
-          </SectionTitle>
-          <LiteratureSortToggles value={sort} onChange={setSort} />
-          {extraTerms && trio ? (
-            <>
-              <div className="chip-row" role="group" aria-label="Paper sets">
-                {paperSetTabs(gene.gene ?? gene.orf, extraTerms, {
-                  combined: trio.combined.count,
-                  gene: trio.gene.count,
-                  terms: trio.terms.count,
-                }).map((tab) => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    className={`chip${view === tab.id ? ' on' : ''}`}
-                    aria-pressed={view === tab.id}
-                    onClick={() => setView(tab.id)}
-                  >
-                    {tab.label} <span className="tabnum">{tab.count.toLocaleString()}</span>
-                  </button>
-                ))}
-              </div>
-              <PaperList
-                papers={trio[view]}
-                busy={busy}
-                error={error}
-                extraTerms={view === 'gene' ? undefined : extraTerms}
-                gene={view === 'terms' ? null : gene}
-                empty={
-                  view === 'combined'
-                    ? `No papers pair ${gene.gene ?? gene.orf} with “${extraTerms}”.`
-                    : view === 'terms'
-                      ? `No papers pairing “${extraTerms}” with tuberculosis / mycobacterium.`
-                      : undefined
-                }
-                fullTextNote={
-                  view === 'terms'
-                    ? `Nothing names “${extraTerms}” in a title or abstract, so these are full-text matches.`
-                    : undefined
-                }
-                hideFilterNote={view === 'terms'}
-              />
-            </>
-          ) : (
-            <PaperList
-              papers={papers}
-              busy={busy}
-              error={error}
-              extraTerms={extraTerms}
-              gene={gene}
-            />
-          )}
-        </div>
-      </div>
-    </section>
+      ) : null}
+      <PaperList
+        papers={active}
+        busy={busy}
+        error={error}
+        extraTerms={geneView ? undefined : term}
+        gene={keywordView ? null : genes}
+        hideFilterNote={keywordView && Boolean(sets)}
+        empty={empty}
+        fullTextNote={fullTextNote}
+      />
+    </div>
   );
 }
 
@@ -513,7 +628,7 @@ function Prioritize({
   literature: Map<string, number>;
   onPathways: (pathways: CategoryId[]) => void;
   onPage: (page: number) => void;
-  onPick: (orf: string) => void;
+  onPick: (gene: Gene) => void;
   onLiterature: (counts: Map<string, number>) => void;
 }) {
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
@@ -524,8 +639,7 @@ function Prioritize({
   const pages = Math.max(1, Math.ceil(ranked.length / PAGE));
   const page = Math.min(state.page, pages - 1);
   const shown = ranked.slice(page * PAGE, page * PAGE + PAGE);
-
-  const pending = ranked.slice(0, SHORTLIST).filter((r) => !literature.has(r.gene.orf)).map((r) => r.gene);
+  const pending = ranked.slice(0, SHORTLIST).filter((row) => !literature.has(row.gene.orf)).map((row) => row.gene);
 
   const fetchLiterature = () => {
     if (progress || !pending.length) return;
@@ -548,12 +662,12 @@ function Prioritize({
   };
 
   const download = () => {
-    const blob = new Blob([csvOf(ranked)], { type: 'text/csv;charset=utf-8' });
+    const blob = new Blob([csvOf(ranked, { includeStudy: SELECTION_VISIBLE })], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'geneprioritize.csv';
-    a.click();
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = 'geneprioritize.csv';
+    anchor.click();
     URL.revokeObjectURL(url);
   };
 
@@ -575,7 +689,7 @@ function Prioritize({
 
       <div className="chip-row">
         <span className="dim" style={{ fontSize: 12.5 }}>Pathways of interest:</span>
-        {CATEGORIES.filter((c) => c.id !== 'unclassified').map((meta) => {
+        {CATEGORIES.filter((item) => item.id !== 'unclassified').map((meta) => {
           const on = state.pathways.includes(meta.id);
           return (
             <button
@@ -583,7 +697,7 @@ function Prioritize({
               type="button"
               className={`chip${on ? ' on' : ''}`}
               aria-pressed={on}
-              onClick={() => onPathways(on ? state.pathways.filter((c) => c !== meta.id) : [...state.pathways, meta.id])}
+              onClick={() => onPathways(on ? state.pathways.filter((id) => id !== meta.id) : [...state.pathways, meta.id])}
             >
               {meta.short}
             </button>
@@ -615,16 +729,20 @@ function Prioritize({
               <th>Product</th>
               <th style={{ width: 150 }}>Score</th>
               <th style={{ width: 150 }}>Signals</th>
-              {/* ω is not uppercased with the rest of the header: uppercase ω is Ω, a different quantity. */}
-              <th style={{ textAlign: 'right', textTransform: 'none' }}>ω DB</th>
-              <th style={{ textAlign: 'right' }}>DPD</th>
-              <th style={{ textAlign: 'right' }}>Alleles</th>
+              {SELECTION_VISIBLE ? (
+                <>
+                  {/* ω is not uppercased with the rest of the header: uppercase ω is Ω, a different quantity. */}
+                  <th style={{ textAlign: 'right', textTransform: 'none' }}>ω DB</th>
+                  <th style={{ textAlign: 'right' }}>DPD</th>
+                  <th style={{ textAlign: 'right' }}>Alleles</th>
+                </>
+              ) : null}
               <th style={{ textAlign: 'right' }}>Papers</th>
             </tr>
           </thead>
           <tbody>
-            {shown.map((row, i) => (
-              <RankRow key={row.gene.orf} row={row} rank={page * PAGE + i + 1} onPick={onPick} />
+            {shown.map((row, index) => (
+              <RankRow key={row.gene.orf} row={row} rank={page * PAGE + index + 1} onPick={onPick} />
             ))}
           </tbody>
         </table>
@@ -648,16 +766,19 @@ function Prioritize({
 }
 
 const SHORT: Record<SignalId, string> = Object.fromEntries(
-  SIGNAL_META.map((m) => [m.id, m.short]),
+  SIGNAL_META.map((meta) => [meta.id, meta.short]),
 ) as Record<SignalId, string>;
 
 const SIGNAL_LABEL: Record<SignalId, string> = Object.fromEntries(
   SIGNAL_META.map((m) => [m.id, m.label]),
 ) as Record<SignalId, string>;
 
-function RankRow({ row, rank, onPick }: { row: RankedGene; rank: number; onPick: (orf: string) => void }) {
+const LOCKED = new Set(SIGNAL_META.filter((meta) => meta.locked).map((meta) => meta.id));
+
+function RankRow({ row, rank, onPick }: { row: RankedGene; rank: number; onPick: (gene: Gene) => void }) {
+  const signals = SELECTION_VISIBLE ? row.signals : row.signals.filter((signal) => !LOCKED.has(signal.id));
   return (
-    <tr onClick={() => onPick(row.gene.orf)} className="rank-row">
+    <tr onClick={() => onPick(row.gene)} className="rank-row">
       <td className="tabnum dim">{rank}</td>
       <td>
         <a className="row-link mono" href={href(`gene/${row.gene.orf}`)} onClick={(e) => e.stopPropagation()}>{row.gene.orf}</a>
@@ -674,7 +795,7 @@ function RankRow({ row, rank, onPick }: { row: RankedGene; rank: number; onPick:
       </td>
       <td>
         <span className="signal-pips">
-          {row.signals.map((signal) => {
+          {signals.map((signal) => {
             const name = SIGNAL_LABEL[signal.id];
             const detail = signal.value === null
               ? `${name}: not measured for this gene`
@@ -694,9 +815,13 @@ function RankRow({ row, rank, onPick }: { row: RankedGene; rank: number; onPick:
           })}
         </span>
       </td>
-      <td className="tabnum" style={{ textAlign: 'right' }}>{fmt(row.selection?.omegaDb ?? null, 2)}</td>
-      <td className="tabnum" style={{ textAlign: 'right' }}>{fmt(row.selection?.dpd ?? null, 3)}</td>
-      <td className="tabnum" style={{ textAlign: 'right' }}>{row.selection?.alleles ?? '—'}</td>
+      {SELECTION_VISIBLE ? (
+        <>
+          <td className="tabnum" style={{ textAlign: 'right' }}>{fmt(row.selection?.omegaDb ?? null, 2)}</td>
+          <td className="tabnum" style={{ textAlign: 'right' }}>{fmt(row.selection?.dpd ?? null, 3)}</td>
+          <td className="tabnum" style={{ textAlign: 'right' }}>{row.selection?.alleles ?? '—'}</td>
+        </>
+      ) : null}
       <td className="tabnum" style={{ textAlign: 'right' }}>{row.literature === null ? '—' : row.literature.toLocaleString()}</td>
     </tr>
   );

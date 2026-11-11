@@ -277,7 +277,11 @@ export function rankGenes(input: RankInput): RankedGene[] {
   return ranked;
 }
 
-export function csvOf(rows: RankedGene[]): string {
+const LOCKED_SIGNALS = new Set(SIGNAL_META.filter((meta) => meta.locked).map((meta) => meta.id));
+
+export function csvOf(rows: RankedGene[], options?: { includeStudy?: boolean }): string {
+  const includeStudy = options?.includeStudy !== false;
+  const signalIds = includeStudy ? SIGNALS : SIGNALS.filter((id) => !LOCKED_SIGNALS.has(id));
   const head = [
     'rank',
     'orf',
@@ -285,16 +289,21 @@ export function csvOf(rows: RankedGene[]): string {
     'product',
     'category',
     'score',
-    ...SIGNALS,
-    'omega_db',
-    'dpd',
-    'alleles',
+    ...signalIds,
+    ...(includeStudy ? ['omega_db', 'dpd', 'alleles'] : []),
     'papers',
   ];
   const escape = (value: string): string => (/[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value);
   const lines = [head.join(',')];
   rows.forEach((row, i) => {
     const byId = new Map(row.signals.map((s) => [s.id, s.value]));
+    const study = includeStudy
+      ? [
+          row.selection?.omegaDb?.toFixed(4) ?? '',
+          row.selection?.dpd?.toFixed(4) ?? '',
+          row.selection?.alleles !== null && row.selection?.alleles !== undefined ? String(row.selection.alleles) : '',
+        ]
+      : [];
     lines.push(
       [
         String(i + 1),
@@ -303,13 +312,11 @@ export function csvOf(rows: RankedGene[]): string {
         escape(row.gene.annotation),
         row.gene.category,
         row.score.toFixed(2),
-        ...SIGNALS.map((id) => {
+        ...signalIds.map((id) => {
           const value = byId.get(id);
           return value === null || value === undefined ? '' : value.toFixed(4);
         }),
-        row.selection?.omegaDb?.toFixed(4) ?? '',
-        row.selection?.dpd?.toFixed(4) ?? '',
-        row.selection?.alleles !== null && row.selection?.alleles !== undefined ? String(row.selection.alleles) : '',
+        ...study,
         row.literature === null ? '' : String(row.literature),
       ].join(','),
     );

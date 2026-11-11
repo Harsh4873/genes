@@ -13,6 +13,7 @@ import {
 } from '../src/lib/prioritize';
 import { geneQuery } from '../src/lib/literature';
 import { DEFAULT_LOOKUP_STATE, lookupStatePath, parseLookupState } from '../src/lib/lookupState';
+import { SELECTION_VISIBLE } from '../src/lib/selectionVisibility';
 import { parseHash } from '../src/lib/router';
 
 function gene(over: Partial<Gene> & { orf: string }): Gene {
@@ -220,16 +221,52 @@ describe('GenePrioritize', () => {
     const lines = csvOf(ranked).split('\n');
     const columns = lines[0].split(',').length;
     expect(lines).toHaveLength(CATALOG.length + 1);
+    expect(lines[0]).toBe(
+      'rank,orf,gene,product,category,score,selection,significance,mutations,cohort,lineage,literature,pathway,annotation,omega_db,dpd,alleles,papers',
+    );
     for (const line of lines.slice(1)) {
       // Products can contain commas, so count on a line with quotes stripped of their contents.
       expect(line.replace(/"[^"]*"/g, '""').split(',')).toHaveLength(columns);
     }
   });
+
+  it('omits study columns when includeStudy is false', () => {
+    const ranked = rankGenes({ genes: CATALOG, selection: SELECTION, weights: DEFAULT_WEIGHTS });
+    const lines = csvOf(ranked, { includeStudy: false }).split('\n');
+    const header = lines[0].split(',');
+    expect(header).toEqual([
+      'rank',
+      'orf',
+      'gene',
+      'product',
+      'category',
+      'score',
+      'lineage',
+      'literature',
+      'pathway',
+      'annotation',
+      'papers',
+    ]);
+    for (const dropped of ['selection', 'significance', 'mutations', 'cohort', 'omega_db', 'dpd', 'alleles']) {
+      expect(header).not.toContain(dropped);
+    }
+    for (const line of lines.slice(1)) {
+      expect(line.replace(/"[^"]*"/g, '""').split(',')).toHaveLength(header.length);
+    }
+    const full = csvOf(ranked).split('\n')[0].split(',');
+    expect(full).toEqual(expect.arrayContaining(['selection', 'significance', 'mutations', 'cohort', 'omega_db', 'dpd', 'alleles']));
+  });
+});
+
+describe('published selection gate', () => {
+  it('keeps the selection study off the published UI', () => {
+    expect(SELECTION_VISIBLE).toBe(false);
+  });
 });
 
 describe('GeneLookup URL state', () => {
-  it('keeps spaces typed into the search query', () => {
-    expect(parseLookupState({ q: 'katG essential ' }).q).toBe('katG essential ');
+  it('ignores a mixed q value, including trailing spaces', () => {
+    expect(parseLookupState({ q: 'katG essential ' })).toEqual(DEFAULT_LOOKUP_STATE);
   });
 
   it('defaults to a bare route', () => {
@@ -237,17 +274,56 @@ describe('GeneLookup URL state', () => {
     expect(parseLookupState({})).toEqual(DEFAULT_LOOKUP_STATE);
   });
 
-  it('round-trips a customised view through the query string', () => {
+  it('round-trips one gene as gene=', () => {
     const state = {
       ...DEFAULT_LOOKUP_STATE,
-      gene: 'Rv0290',
+      genes: ['Rv0290'],
       term: 'rifampin',
       pathways: ['regulatory' as CategoryId],
       page: 3,
     };
     const path = lookupStatePath(state);
-    expect(path).toContain('term=rifampin');
+    expect(path).toContain('gene=Rv0290');
+    expect(path).not.toContain('genes=');
     expect(parseLookupState(parseHash(`#/${path}`).params)).toEqual(state);
+  });
+
+  it('round-trips several genes and a keyword term', () => {
+    const state = {
+      ...DEFAULT_LOOKUP_STATE,
+      genes: ['Rv0001', 'Rv1908c'],
+      term: 'rifampin essential',
+    };
+    const path = lookupStatePath(state);
+    const params = new URLSearchParams(path.slice('lookup?'.length));
+    expect(params.get('genes')).toBe('Rv0001,Rv1908c');
+    expect(params.get('term')).toBe('rifampin essential');
+    expect(params.get('gene')).toBeNull();
+    expect(params.get('q')).toBeNull();
+    expect(parseLookupState(parseHash(`#/${path}`).params)).toEqual(state);
+    expect(parseLookupState(parseHash('#/lookup?genes=Rv0001,Rv1908c&term=rifampin%20essential').params)).toEqual(state);
+  });
+
+  it('ignores q and does not write it', () => {
+    expect(parseLookupState({ q: 'Rv0001 rifampin' })).toEqual(DEFAULT_LOOKUP_STATE);
+    const withTerm = parseLookupState({ q: 'Rv0001 rifampin', term: 'essential' });
+    expect(withTerm.genes).toEqual([]);
+    expect(withTerm.term).toBe('essential');
+    const path = lookupStatePath({ ...DEFAULT_LOOKUP_STATE, genes: ['Rv0290'], term: 'rifampin' });
+    expect(path).toBe('lookup?gene=Rv0290&term=rifampin');
+    expect(path).not.toContain('q=');
+  });
+
+  it('unions gene and genes, dropping empties and duplicates, in parameter order', () => {
+    expect(parseLookupState(parseHash('#/lookup?gene=Rv0290&genes=Rv0001,Rv0290,,Rv1908c').params).genes).toEqual([
+      'Rv0290',
+      'Rv0001',
+      'Rv1908c',
+    ]);
+    expect(parseLookupState(parseHash('#/lookup?genes=Rv0001,Rv1908c&gene=Rv0001').params).genes).toEqual([
+      'Rv0001',
+      'Rv1908c',
+    ]);
   });
 
   it('separates "no pathways" from "pathways not specified"', () => {
@@ -261,7 +337,7 @@ describe('GeneLookup URL state', () => {
   });
 
   it('does not put scoring weights in the URL', () => {
-    const path = lookupStatePath({ ...DEFAULT_LOOKUP_STATE, gene: 'Rv0290' });
+    const path = lookupStatePath({ ...DEFAULT_LOOKUP_STATE, genes: ['Rv0290'] });
     expect(path).toBe('lookup?gene=Rv0290');
     expect(path).not.toContain('w=');
   });

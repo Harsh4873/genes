@@ -988,6 +988,22 @@ button.search-row {
 
 /* ---------- GeneLookup ---------- */
 .lookup-search { margin-top: 18px; }
+.lookup-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+.lookup-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--text-dim);
+}
+.lookup-actions { margin-top: 12px; }
+.lookup-cap { margin: 8px 0 0; font-size: 13px; }
+.gene-hit.active { border-color: var(--accent-line); background: var(--accent-soft); }
 .chip-row { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; margin-top: 10px; }
 .chip-static {
   display: inline-flex;
@@ -1126,6 +1142,7 @@ button.search-row {
 .signal-pip em { font-style: normal; font-size: 11px; color: var(--text-dim); line-height: 1; white-space: nowrap; }
 
 @media (max-width: 860px) {
+  .lookup-fields { grid-template-columns: 1fr; }
   .gene-panel-grid2 { grid-template-columns: 1fr; gap: 22px; }
   .gene-hit { grid-template-columns: 1fr; gap: 3px; }
   .gene-hit-annot { white-space: normal; }

@@ -1,10 +1,12 @@
-// Literature for a gene, from public sources the browser can call directly.
+// Literature for one or more genes, from public sources the browser can call
+// directly.
 //
 // Europe PMC remains the ranked paper list (it already includes PubMed and PMC
 // records, and its REST API is CORS-open). UniProt curated citations are merged
-// in without displacing that ranking. Outbound chips cover PubMed, PMC, UniProt,
-// Mycobrowser and the TB Genome Portal so a user can keep going when the
-// in-page list is the wrong slice.
+// in without displacing that ranking. OpenAlex adds one works search per
+// committed query; a failure there is ignored. Outbound chips cover PubMed,
+// PMC, UniProt, Mycobrowser and the TB Genome Portal so a user can keep going
+// when the in-page list is the wrong slice.
 //
 // The hard part is not fetching, it is asking a question that means "papers
 // about this gene". A bare identifier search matches every reference list that
@@ -14,6 +16,9 @@
 // are only ever named in a methods table or a supplementary file. So the
 // scoped query is the default and the unscoped one is the fallback, used only
 // when scoping found nothing at all.
+//
+// Several genes are OR'd. Keyword tokens are AND'd. Both sit under the organism
+// clause. Keyword tokens are quoted only inside the Europe PMC query.
 
 import type { Gene } from './types';
 import { normalizeUniprot, uniprotHref, uniprotRecordUrl } from './external';
@@ -21,10 +26,15 @@ import { portalGenePage } from './portalPlots';
 
 const EUROPE_PMC = 'https://www.ebi.ac.uk/europepmc/webservices/rest/search';
 const UNIPROT_REST = 'https://rest.uniprot.org/uniprotkb';
+const OPENALEX = 'https://api.openalex.org/works';
+
+/** A hand-edited URL cannot fan out into dozens of UniProt calls. */
+export const MAX_LITERATURE_GENES = 12;
+const UNIPROT_CONCURRENCY = 3;
 
 export type QueryScope = 'title-abstract' | 'full-text';
 export type LiteratureSort = 'cited' | 'date' | 'relevance';
-export type LiteratureOrigin = 'europepmc' | 'uniprot';
+export type LiteratureOrigin = 'europepmc' | 'uniprot' | 'openalex';
 
 export interface Paper {
   id: string;
@@ -65,10 +75,21 @@ export interface LiteratureOptions {
   sort?: LiteratureSort;
 }
 
+export interface LiteratureSets {
+  combined: GeneLiterature;
+  gene: GeneLiterature;
+  terms: GeneLiterature;
+}
+
 export interface ElsewhereLink {
   id: string;
   label: string;
   href: string;
+}
+
+/** Split on whitespace. Commas are not separators and quotes are not syntax. */
+export function keywordTokens(raw: string): string[] {
+  return raw.trim().split(/\s+/).filter(Boolean);
 }
 
 function quote(value: string): string {
@@ -76,19 +97,38 @@ function quote(value: string): string {
 }
 
 function extraClause(extraTerms: string, scope: QueryScope): string {
-  const tokens = extraTerms.trim().split(/\s+/).filter(Boolean);
+  const tokens = keywordTokens(extraTerms);
   if (!tokens.length) return '';
   const field = scope === 'title-abstract' ? 'TITLE_ABS:' : '';
   return tokens.map((token) => `${field}${quote(token)}`).join(' AND ');
 }
 
-function identifierClause(gene: Gene, scope: QueryScope): string {
+function geneIdentifiers(gene: Gene): string[] {
   const names = [gene.orf];
   if (gene.gene && gene.gene.toLowerCase() !== gene.orf.toLowerCase()) names.push(gene.gene);
   const accession = normalizeUniprot(gene.uniprot);
   if (accession) names.push(accession);
+  return names;
+}
+
+function identifierClause(gene: Gene, scope: QueryScope): string {
   const field = scope === 'title-abstract' ? 'TITLE_ABS:' : '';
-  return names.map((name) => `${field}${quote(name)}`).join(' OR ');
+  return geneIdentifiers(gene).map((name) => `${field}${quote(name)}`).join(' OR ');
+}
+
+/**
+ * Selected genes OR'd, keyword tokens AND'd, plus the organism clause.
+ * One gene matches `geneQuery` exactly.
+ */
+export function genesQuery(genes: readonly Gene[], scope: QueryScope = 'title-abstract', extraTerms = ''): string {
+  const organism = '(tuberculosis OR mycobacterium)';
+  const clauses = genes.map((gene) => `(${identifierClause(gene, scope)})`);
+  let query = organism;
+  if (clauses.length === 1) query = `${clauses[0]} AND ${organism}`;
+  else if (clauses.length > 1) query = `(${clauses.join(' OR ')}) AND ${organism}`;
+  const extra = extraClause(extraTerms, scope);
+  if (extra) query += ` AND ${extra}`;
+  return query;
 }
 
 /**
@@ -97,11 +137,7 @@ function identifierClause(gene: Gene, scope: QueryScope): string {
  * literature. Extra tokens (rifampin, essential, …) are ANDed on.
  */
 export function geneQuery(gene: Gene, scope: QueryScope = 'title-abstract', extraTerms = ''): string {
-  const organism = '(tuberculosis OR mycobacterium)';
-  let query = `(${identifierClause(gene, scope)}) AND ${organism}`;
-  const extra = extraClause(extraTerms, scope);
-  if (extra) query += ` AND ${extra}`;
-  return query;
+  return genesQuery([gene], scope, extraTerms);
 }
 
 export function termQuery(term: string, scope: QueryScope = 'title-abstract'): string {
@@ -230,11 +266,39 @@ function mergePapers(ranked: Paper[], extra: Paper[]): Paper[] {
   return out;
 }
 
+function copyPaper(paper: Paper): Paper {
+  return { ...paper, origins: [...paper.origins] };
+}
+
 function titleMatchesExtra(title: string, extraTerms: string): boolean {
-  const tokens = extraTerms.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const tokens = keywordTokens(extraTerms);
   if (!tokens.length) return true;
   const hay = title.toLowerCase();
-  return tokens.every((token) => hay.includes(token));
+  return tokens.every((token) => hay.includes(token.toLowerCase()));
+}
+
+function backendsFor(papers: Paper[]): LiteratureOrigin[] {
+  const backends: LiteratureOrigin[] = ['europepmc'];
+  if (papers.some((paper) => paper.origins.includes('uniprot'))) backends.push('uniprot');
+  if (papers.some((paper) => paper.origins.includes('openalex'))) backends.push('openalex');
+  return backends;
+}
+
+function finish(
+  ranked: { count: number; papers: Paper[]; scope: QueryScope },
+  extras: Paper[],
+  sort: LiteratureSort,
+  extraTerms: string,
+): GeneLiterature {
+  const papers = mergePapers(ranked.papers, extras);
+  return {
+    count: ranked.count,
+    papers,
+    scope: ranked.scope,
+    sort,
+    extraTerms,
+    backends: backendsFor(papers),
+  };
 }
 
 interface UniProtCitation {
@@ -282,6 +346,165 @@ async function uniprotPapers(accession: string, extraTerms: string, signal?: Abo
   return papers;
 }
 
+async function mapPool<T, R>(items: readonly T[], concurrency: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let cursor = 0;
+  const run = async () => {
+    for (;;) {
+      const index = cursor;
+      cursor += 1;
+      if (index >= items.length) return;
+      results[index] = await fn(items[index]);
+    }
+  };
+  const workers = Math.min(Math.max(concurrency, 0), items.length);
+  await Promise.all(Array.from({ length: workers }, () => run()));
+  return results;
+}
+
+async function uniprotForGenes(genes: readonly Gene[], signal?: AbortSignal): Promise<Paper[]> {
+  const accessions: string[] = [];
+  for (const gene of genes) {
+    const accession = normalizeUniprot(gene.uniprot);
+    if (accession && !accessions.includes(accession)) accessions.push(accession);
+  }
+  const groups = await mapPool(accessions, UNIPROT_CONCURRENCY, async (accession) => {
+    try {
+      return await uniprotPapers(accession, '', signal);
+    } catch {
+      return [];
+    }
+  });
+  return groups.flat();
+}
+
+interface OpenAlexWork {
+  id?: string;
+  doi?: string | null;
+  title?: string | null;
+  publication_year?: number | null;
+  cited_by_count?: number | null;
+  authorships?: { author?: { display_name?: string | null } | null }[] | null;
+  primary_location?: { source?: { display_name?: string | null } | null } | null;
+  open_access?: { is_oa?: boolean | null } | null;
+  ids?: { pmid?: string | null; pmcid?: string | null; doi?: string | null } | null;
+  abstract_inverted_index?: Record<string, number[]> | null;
+}
+
+/** Rebuild an OpenAlex abstract. A missing index is an empty string, and the title is then the whole text. */
+export function abstractFromInvertedIndex(index: unknown): string {
+  if (!index || typeof index !== 'object') return '';
+  const slots: string[] = [];
+  for (const [word, positions] of Object.entries(index as Record<string, unknown>)) {
+    if (!Array.isArray(positions)) continue;
+    for (const pos of positions) {
+      if (typeof pos !== 'number' || !Number.isInteger(pos) || pos < 0) continue;
+      slots[pos] = word;
+    }
+  }
+  const words: string[] = [];
+  for (let i = 0; i < slots.length; i += 1) {
+    if (slots[i]) words.push(slots[i]);
+  }
+  return words.join(' ');
+}
+
+function bareDoi(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const bare = value.trim().replace(/^https?:\/\/(dx\.)?doi\.org\//i, '');
+  return bare || null;
+}
+
+function barePmid(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const match = value.match(/(\d+)\s*$/);
+  return match?.[1] ?? null;
+}
+
+function barePmcid(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const match = value.match(/PMC\d+/i);
+  return match ? match[0].toUpperCase() : null;
+}
+
+function openAlexSearchText(genes: readonly Gene[], tokens: readonly string[]): string {
+  const parts: string[] = [];
+  for (const gene of genes) {
+    parts.push(gene.orf);
+    if (gene.gene && gene.gene.toLowerCase() !== gene.orf.toLowerCase()) parts.push(gene.gene);
+  }
+  parts.push(...tokens, 'tuberculosis');
+  return parts.join(' ');
+}
+
+function matchesQuery(haystack: string, genes: readonly Gene[], tokens: readonly string[]): boolean {
+  const hay = haystack.toLowerCase();
+  if (genes.length) {
+    const named = genes.some((gene) => geneIdentifiers(gene).some((name) => hay.includes(name.toLowerCase())));
+    if (!named) return false;
+  }
+  return tokens.every((token) => hay.includes(token.toLowerCase()));
+}
+
+function openAlexPaper(work: OpenAlexWork, genes: readonly Gene[], tokens: readonly string[]): Paper | null {
+  const title = (work.title ?? '').replace(/\s+/g, ' ').trim().replace(/\.$/, '');
+  if (!title) return null;
+  const abstract = abstractFromInvertedIndex(work.abstract_inverted_index);
+  const hay = abstract ? `${title} ${abstract}` : title;
+  if (!matchesQuery(hay, genes, tokens)) return null;
+  const pmid = barePmid(work.ids?.pmid);
+  const pmcid = barePmcid(work.ids?.pmcid);
+  const doi = bareDoi(work.doi) ?? bareDoi(work.ids?.doi);
+  const authors = (work.authorships ?? [])
+    .map((row) => row.author?.display_name?.replace(/\s+/g, ' ').trim())
+    .filter((name): name is string => Boolean(name));
+  const paper = toPaper(
+    {
+      id: pmid ?? doi ?? pmcid ?? work.id ?? title,
+      source: 'OPENALEX',
+      pmid: pmid ?? undefined,
+      pmcid: pmcid ?? undefined,
+      doi: doi ?? undefined,
+      title,
+      authorString: authors.length ? authors.join(', ') : undefined,
+      journalTitle: work.primary_location?.source?.display_name ?? undefined,
+      pubYear: typeof work.publication_year === 'number' ? String(work.publication_year) : undefined,
+      citedByCount: typeof work.cited_by_count === 'number' ? work.cited_by_count : undefined,
+      isOpenAccess: work.open_access?.is_oa ? 'Y' : undefined,
+    },
+    'openalex',
+  );
+  if (paper && !paper.url && work.id) paper.url = work.id;
+  return paper;
+}
+
+async function openAlexPapers(genes: readonly Gene[], tokens: readonly string[], signal?: AbortSignal): Promise<Paper[]> {
+  try {
+    const params = new URLSearchParams({
+      search: openAlexSearchText(genes, tokens),
+      'per-page': '25',
+      select: 'id,doi,title,publication_year,cited_by_count,authorships,primary_location,open_access,ids,abstract_inverted_index',
+    });
+    const res = await fetch(`${OPENALEX}?${params.toString()}`, {
+      signal,
+      headers: { Accept: 'application/json' },
+    });
+    if (!res.ok) return [];
+    const body = (await res.json()) as { results?: unknown };
+    const works = Array.isArray(body.results) ? body.results : [];
+    const papers: Paper[] = [];
+    for (const work of works) {
+      if (!work || typeof work !== 'object') continue;
+      const paper = openAlexPaper(work as OpenAlexWork, genes, tokens);
+      if (paper) papers.push(paper);
+    }
+    return papers;
+  } catch {
+    // Non-OK, 429, and CORS failures are ignored. Europe PMC stays the list.
+    return [];
+  }
+}
+
 async function searchEuropePmc(
   query: string,
   pageSize: number,
@@ -307,25 +530,87 @@ async function searchScoped(
   return { ...wide, scope: 'full-text' };
 }
 
-async function mergeUniprot(
-  gene: Gene,
-  extraTerms: string,
-  ranked: { count: number; papers: Paper[] },
-  signal?: AbortSignal,
-): Promise<{ count: number; papers: Paper[]; backends: LiteratureOrigin[] }> {
-  const accession = normalizeUniprot(gene.uniprot);
-  if (!accession) return { ...ranked, backends: ['europepmc'] };
-  try {
-    const extra = await uniprotPapers(accession, extraTerms, signal);
-    return {
-      count: ranked.count,
-      papers: mergePapers(ranked.papers, extra),
-      backends: extra.length ? ['europepmc', 'uniprot'] : ['europepmc'],
-    };
-  } catch {
-    // UniProt is additive. A failure must not hide the ranked Europe PMC list.
-    return { ...ranked, backends: ['europepmc'] };
+function emptyLiterature(sort: LiteratureSort): GeneLiterature {
+  return {
+    count: 0,
+    papers: [],
+    scope: 'title-abstract',
+    sort,
+    extraTerms: '',
+    backends: ['europepmc'],
+  };
+}
+
+/**
+ * One committed search. Europe PMC is ranked and counted. UniProt is fetched
+ * once per accession. OpenAlex is one request, appended after that ranking.
+ */
+export async function literatureSearch(
+  genes: readonly Gene[],
+  extraTerms = '',
+  options: LiteratureOptions = {},
+): Promise<GeneLiterature> {
+  const capped = genes.slice(0, MAX_LITERATURE_GENES);
+  const tokens = keywordTokens(extraTerms);
+  const term = tokens.join(' ');
+  const sort = options.sort ?? (tokens.length ? 'relevance' : 'cited');
+  if (!capped.length && !tokens.length) return emptyLiterature(sort);
+  const limit = options.limit ?? 25;
+  const signal = options.signal;
+  const hasGenes = capped.length > 0;
+  const [epmc, uniprotAll, alex] = await Promise.all([
+    searchScoped(
+      (scope) => (hasGenes ? genesQuery(capped, scope, term) : termQuery(term, scope)),
+      limit,
+      sort,
+      signal,
+    ),
+    hasGenes ? uniprotForGenes(capped, signal) : Promise.resolve([] as Paper[]),
+    openAlexPapers(capped, tokens, signal),
+  ]);
+  const uniprot = term ? uniprotAll.filter((paper) => titleMatchesExtra(paper.title, term)) : uniprotAll;
+  return finish(epmc, [...uniprot, ...alex], sort, term);
+}
+
+/**
+ * Genes plus keywords need three Europe PMC queries. UniProt is fetched once
+ * and reused: combined keeps the title filter, gene-only does not. OpenAlex
+ * runs once, on the combined query.
+ */
+export async function literatureSets(
+  genes: readonly Gene[],
+  extraTerms = '',
+  options: LiteratureOptions = {},
+): Promise<{ single: GeneLiterature | null; sets: LiteratureSets | null }> {
+  const capped = genes.slice(0, MAX_LITERATURE_GENES);
+  const tokens = keywordTokens(extraTerms);
+  const term = tokens.join(' ');
+  const hasGenes = capped.length > 0;
+  const hasTerms = tokens.length > 0;
+  if (!hasGenes && !hasTerms) return { single: null, sets: null };
+  const sort = options.sort ?? (hasTerms ? 'relevance' : 'cited');
+  const limit = options.limit ?? 25;
+  const signal = options.signal;
+  if (!(hasGenes && hasTerms)) {
+    return { single: await literatureSearch(capped, term, { ...options, limit, sort, signal }), sets: null };
   }
+  const [combinedEpmc, genesEpmc, termsEpmc, uniprotAll, alex] = await Promise.all([
+    searchScoped((scope) => genesQuery(capped, scope, term), limit, sort, signal),
+    searchScoped((scope) => genesQuery(capped, scope), limit, sort, signal),
+    searchScoped((scope) => termQuery(term, scope), limit, sort, signal),
+    uniprotForGenes(capped, signal),
+    openAlexPapers(capped, tokens, signal),
+  ]);
+  const geneUniprot = uniprotAll.map(copyPaper);
+  const combinedUniprot = geneUniprot.filter((paper) => titleMatchesExtra(paper.title, term)).map(copyPaper);
+  return {
+    single: null,
+    sets: {
+      combined: finish(combinedEpmc, [...combinedUniprot, ...alex], sort, term),
+      gene: finish(genesEpmc, geneUniprot, sort, ''),
+      terms: finish(termsEpmc, [], sort, term),
+    },
+  };
 }
 
 /** Hit count only. Used for the ranking, where the papers themselves are not needed. */
@@ -340,30 +625,33 @@ export async function literatureCount(gene: Gene, signal?: AbortSignal): Promise
  * papers instead of reporting an empty literature.
  */
 export async function geneLiterature(gene: Gene, options: LiteratureOptions = {}): Promise<GeneLiterature> {
-  const limit = options.limit ?? 25;
-  const extraTerms = options.extraTerms?.trim() ?? '';
-  const sort = options.sort ?? (extraTerms ? 'relevance' : 'cited');
-  const epmc = await searchScoped((scope) => geneQuery(gene, scope, extraTerms), limit, sort, options.signal);
-  const merged = await mergeUniprot(gene, extraTerms, epmc, options.signal);
-  return { ...epmc, ...merged, sort, extraTerms };
+  return literatureSearch([gene], options.extraTerms ?? '', options);
 }
 
 /** Organism-scoped papers for a term that is not a catalog gene (`essential`). */
 export async function termLiterature(term: string, options: LiteratureOptions = {}): Promise<GeneLiterature> {
-  const extraTerms = term.trim();
-  const limit = options.limit ?? 25;
-  const sort = options.sort ?? 'relevance';
-  const epmc = await searchScoped((scope) => termQuery(extraTerms, scope), limit, sort, options.signal);
-  return { ...epmc, sort, extraTerms, backends: ['europepmc'] };
+  return literatureSearch([], term, options);
 }
 
-export function literatureElsewhere(gene: Gene | null, extraTerms = ''): ElsewhereLink[] {
-  const term = extraTerms.trim();
-  const names = gene ? [gene.orf, gene.gene, gene.uniprot].filter((v): v is string => Boolean(v)) : [];
-  const pubmedBits = [...names, term, gene ? 'Mycobacterium tuberculosis' : 'Mycobacterium tuberculosis'].filter(Boolean);
-  const pubmed = `https://pubmed.ncbi.nlm.nih.gov/?term=${encodeURIComponent(pubmedBits.join(' '))}`;
-  const pmc = `https://www.ncbi.nlm.nih.gov/pmc/?term=${encodeURIComponent(pubmedBits.join(' '))}`;
-  const epmcQuery = gene ? geneQuery(gene, 'title-abstract', term) : termQuery(term);
+function isGeneList(value: Gene | readonly Gene[]): value is readonly Gene[] {
+  return Array.isArray(value);
+}
+
+function asGenes(gene: Gene | readonly Gene[] | null): Gene[] {
+  if (!gene) return [];
+  if (isGeneList(gene)) return [...gene];
+  return [gene];
+}
+
+export function literatureElsewhere(gene: Gene | readonly Gene[] | null, extraTerms = ''): ElsewhereLink[] {
+  const genes = asGenes(gene);
+  const term = keywordTokens(extraTerms).join(' ');
+  const names = genes.flatMap((item) => [item.orf, item.gene, item.uniprot].filter((value): value is string => Boolean(value)));
+  const pubmedBits = [...names, term, 'Mycobacterium tuberculosis'].filter(Boolean);
+  const queryText = pubmedBits.join(' ');
+  const pubmed = `https://pubmed.ncbi.nlm.nih.gov/?term=${encodeURIComponent(queryText)}`;
+  const pmc = `https://www.ncbi.nlm.nih.gov/pmc/?term=${encodeURIComponent(queryText)}`;
+  const epmcQuery = genes.length ? genesQuery(genes, 'title-abstract', term) : termQuery(term);
   const links: ElsewhereLink[] = [
     { id: 'pubmed', label: 'PubMed', href: pubmed },
     { id: 'pmc', label: 'PMC', href: pmc },
@@ -373,19 +661,20 @@ export function literatureElsewhere(gene: Gene | null, extraTerms = ''): Elsewhe
       href: `https://europepmc.org/search?query=${encodeURIComponent(epmcQuery)}`,
     },
   ];
-  if (gene) {
-    const accession = normalizeUniprot(gene.uniprot);
+  if (genes.length === 1) {
+    const only = genes[0];
+    const accession = normalizeUniprot(only.uniprot);
     links.push({
       id: 'uniprot',
       label: 'UniProt',
-      href: accession ? `${uniprotRecordUrl(accession)}#publications` : uniprotHref(gene),
+      href: accession ? `${uniprotRecordUrl(accession)}#publications` : uniprotHref(only),
     });
     links.push({
       id: 'mycobrowser',
       label: 'Mycobrowser',
-      href: `https://mycobrowser.epfl.ch/genes/${encodeURIComponent(gene.orf)}`,
+      href: `https://mycobrowser.epfl.ch/genes/${encodeURIComponent(only.orf)}`,
     });
-    links.push({ id: 'tbportal', label: 'TB Genome Portal', href: portalGenePage(gene.orf) });
+    links.push({ id: 'tbportal', label: 'TB Genome Portal', href: portalGenePage(only.orf) });
   }
   return links.filter((link) => link.href);
 }
@@ -395,6 +684,7 @@ export function literatureElsewhere(gene: Gene | null, extraTerms = ''): Elsewhe
  * public service, so this is deliberately polite rather than fast; genes whose
  * request fails are simply absent from the map rather than recorded as zero,
  * which keeps "not fetched" distinguishable from "nothing published".
+ * OpenAlex is not called from here.
  */
 export async function literatureCounts(
   genes: Gene[],

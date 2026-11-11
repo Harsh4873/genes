@@ -120,7 +120,7 @@ export function Browser({ dataset }: { dataset: Dataset }) {
         {parsedQuery.extraTerms ? (
           <span className="dim" style={{ marginLeft: 8 }}>
             “{parsedQuery.extraTerms}” is not a catalog field —{' '}
-            <a href={href(`lookup?q=${encodeURIComponent(state.q)}`)}>search papers in GeneLookup</a>
+            <a href={href(`lookup?term=${encodeURIComponent(parsedQuery.extraTerms)}`)}>search papers in GeneLookup</a>
           </span>
         ) : null}
       </div>
@@ -208,7 +208,7 @@ export function Browser({ dataset }: { dataset: Dataset }) {
           {parsedQuery.extraTerms && !parsedQuery.catalogQuery ? (
             <>
               <p>Nothing in the catalog is named “{state.q.trim()}”.</p>
-              <a className="btn btn-primary" href={href(`lookup?q=${encodeURIComponent(state.q.trim())}`)} style={{ marginTop: 10 }}>
+              <a className="btn btn-primary" href={href(`lookup?term=${encodeURIComponent(parsedQuery.extraTerms)}`)} style={{ marginTop: 10 }}>
                 Search papers in GeneLookup
               </a>
             </>
