@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Dna, Menu, MonitorSmartphone, Moon, Sun, X } from 'lucide-react';
 import type { Gene } from '../lib/types';
 import { href, useRoute } from '../lib/router';
+import { SELECTION_VISIBLE } from '../lib/selectionVisibility';
 import { useTheme } from '../lib/theme';
 import { GeneSearch } from './GeneSearch';
 
@@ -9,7 +10,7 @@ const NAV = [
   { path: 'home', label: 'Overview' },
   { path: 'browse', label: 'Browse' },
   { path: 'lookup', label: 'GeneLookup' },
-  { path: 'selection', label: 'Selection Lab' },
+  ...(SELECTION_VISIBLE ? [{ path: 'selection', label: 'Selection Lab' }] : []),
   { path: 'compare', label: 'Compare' },
 ];
 

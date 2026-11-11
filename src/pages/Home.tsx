@@ -3,6 +3,7 @@ import { ArrowRight, BookOpen, Columns3, FlaskConical, Table2 } from 'lucide-rea
 import type { Dataset } from '../lib/types';
 import { CATEGORIES, category } from '../lib/categories';
 import { href, navigate } from '../lib/router';
+import { SELECTION_VISIBLE } from '../lib/selectionVisibility';
 import { fmtInt } from '../lib/format';
 import { GeneSearch } from '../components/GeneSearch';
 import { Donut } from '../components/Charts';
@@ -37,8 +38,8 @@ export function Home({ dataset }: { dataset: Dataset }) {
         <h1>The tuberculosis genome, built for comparison.</h1>
         <p className="lede">
           Search the H37Rv catalog and open lean gene pages with portal annotations, TMHMM topology, GenomegaMap omega plots,
-          lineage pN/pS, protein sequence, and papers — then compare genes side by side. Add a term after a gene
-          (<span className="mono">Rv0001 rifampin</span>) to jump into literature.
+          lineage pN/pS, protein sequence, and papers — then compare genes side by side. GeneLookup takes catalog genes
+          and keywords in two separate fields.
         </p>
         <div className="hero-search">
           <GeneSearch genes={dataset.genes} variant="hero" placeholder="Try katG, Rv0667, gyrase, or “efflux transporter”…" />
@@ -105,14 +106,16 @@ export function Home({ dataset }: { dataset: Dataset }) {
           <div style={{ display: 'grid', gap: 16, alignContent: 'start' }}>
             <a className="link-card" href={href('lookup')}>
               <h3><BookOpen size={18} style={{ color: 'var(--accent)' }} /> GeneLookup</h3>
-              <p>Find a gene, optionally add a term such as rifampin or essential, and read the papers that pair them.</p>
+              <p>Pick genes and keywords in two fields, then read the papers that match them.</p>
               <span className="btn btn-ghost btn-sm" style={{ marginTop: 10, paddingLeft: 0 }}>Look up a gene <ArrowRight size={15} /></span>
             </a>
-            <a className="link-card" href={href('selection')}>
-              <h3><FlaskConical size={18} style={{ color: 'var(--accent)' }} /> Selection Lab</h3>
-              <p>A genome-wide differential-selection workspace. Passphrase required — the dataset is published encrypted.</p>
-              <span className="btn btn-ghost btn-sm" style={{ marginTop: 10, paddingLeft: 0 }}>Open the Lab <ArrowRight size={15} /></span>
-            </a>
+            {SELECTION_VISIBLE ? (
+              <a className="link-card" href={href('selection')}>
+                <h3><FlaskConical size={18} style={{ color: 'var(--accent)' }} /> Selection Lab</h3>
+                <p>A genome-wide differential-selection workspace. Passphrase required — the dataset is published encrypted.</p>
+                <span className="btn btn-ghost btn-sm" style={{ marginTop: 10, paddingLeft: 0 }}>Open the Lab <ArrowRight size={15} /></span>
+              </a>
+            ) : null}
             <a className="link-card" href={href('compare')}>
               <h3><Columns3 size={18} style={{ color: 'var(--accent)' }} /> Multi-gene comparison</h3>
               <p>Line up annotations, TMHMM, omega plots, pN/pS and sequence across genes. Shareable by URL.</p>

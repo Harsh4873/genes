@@ -1,6 +1,7 @@
 import { ExternalLink, RefreshCw } from 'lucide-react';
 import type { Gene } from '../lib/types';
 import {
+  keywordTokens,
   literatureElsewhere,
   type GeneLiterature,
   type LiteratureSort,
@@ -22,6 +23,7 @@ export function PaperRow({ paper }: { paper: Paper }) {
         {paper.isPreprint ? <span className="tag-preprint">Preprint</span> : null}
         {paper.isOpenAccess ? <span className="tag-open">Open access</span> : null}
         {paper.origins.includes('uniprot') ? <span className="tag-open">UniProt</span> : null}
+        {paper.origins.includes('openalex') ? <span className="tag-open">OpenAlex</span> : null}
       </div>
       <div className="gene-paper-links">
         {paper.pubmedUrl ? <a href={paper.pubmedUrl} target="_blank" rel="noreferrer noopener">PubMed {paper.pmid}</a> : null}
@@ -62,7 +64,7 @@ export function LiteratureSortToggles({
   );
 }
 
-export function ElsewhereChips({ gene, extraTerms }: { gene: Gene | null; extraTerms?: string }) {
+export function ElsewhereChips({ gene, extraTerms }: { gene: Gene | readonly Gene[] | null; extraTerms?: string }) {
   return (
     <div className="gene-paper-links" style={{ marginTop: 8 }}>
       {literatureElsewhere(gene, extraTerms).map((link) => (
@@ -95,8 +97,15 @@ export function paperSetTabs(
   return [
     { id: 'combined', label: `${geneLabel} + ${termsLabel}`, count: counts.combined },
     { id: 'gene', label: geneLabel, count: counts.gene },
-    { id: 'terms', label: `“${termsLabel}”`, count: counts.terms },
+    { id: 'terms', label: termsLabel, count: counts.terms },
   ];
+}
+
+/** Filter note. Keyword tokens are joined with "and" and are not wrapped in quotes. */
+export function papersAlsoMention(term: string): string {
+  const joined = keywordTokens(term).join(' and ');
+  if (!joined) return '';
+  return `Filtered to papers that also mention ${joined}.`;
 }
 
 export function PaperList({
@@ -113,19 +122,21 @@ export function PaperList({
   busy: boolean;
   error: string | null;
   extraTerms?: string;
-  gene: Gene | null;
+  gene: Gene | readonly Gene[] | null;
   empty?: string;
   /** Overrides the default full-text fallback note (for term-only lists). */
   fullTextNote?: string;
   /** Keeps extraTerms for the outbound chips without the "filtered to" note. */
   hideFilterNote?: boolean;
 }) {
+  const listed = !gene ? [] : Array.isArray(gene) ? gene : [gene];
+  const mention = extraTerms && !hideFilterNote ? papersAlsoMention(extraTerms) : '';
   return (
     <>
       {busy ? (
         <p className="dim" style={{ fontSize: 13.5 }}>
           <RefreshCw size={13} className="spin" aria-hidden /> Searching PubMed/PMC via Europe PMC
-          {gene?.uniprot ? ' and UniProt citations' : ''}…
+          {listed.some((item) => item.uniprot) ? ' and UniProt citations' : ''}…
         </p>
       ) : error ? (
         <p className="lock-error">{error}</p>
@@ -136,9 +147,9 @@ export function PaperList({
               {fullTextNote ?? 'Nothing names this gene in a title or abstract, so these are full-text matches.'}
             </p>
           ) : null}
-          {extraTerms && !hideFilterNote ? (
+          {mention ? (
             <p className="faint" style={{ fontSize: 12.5, marginTop: 0 }}>
-              Filtered to papers that also mention “{extraTerms}”.
+              {mention}
             </p>
           ) : null}
           <ul className="gene-papers">
