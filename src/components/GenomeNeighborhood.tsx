@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ZoomIn, ZoomOut } from 'lucide-react';
+import { ExternalLink, ZoomIn, ZoomOut } from 'lucide-react';
 import type { Dataset, Gene } from '../lib/types';
 import { category } from '../lib/categories';
 import { href } from '../lib/router';
@@ -44,6 +44,9 @@ export function GenomeNeighborhood({ gene, dataset }: { gene: Gene; dataset: Dat
           <button type="button" className="btn btn-sm" onClick={() => setZoom((z) => Math.min(WINDOWS.length - 1, z + 1))} disabled={zoom === WINDOWS.length - 1} aria-label="Zoom out">
             <ZoomOut size={13} /> Zoom out
           </button>
+          <a className="btn btn-sm" href={ncbiRegionUrl(win.start, win.end)} target="_blank" rel="noopener noreferrer">
+            Open in NCBI <ExternalLink size={12} />
+          </a>
         </div>
       </div>
       <div className="nbhd-scroll">
