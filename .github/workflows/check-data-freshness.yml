@@ -129,6 +129,18 @@ jobs:
         if: steps.commit.outputs.changed == 'true'
         uses: actions/configure-pages@v5
 
+      - name: Restore KEGG pathway snapshot
+        if: steps.commit.outputs.changed == 'true'
+        uses: actions/cache@v4
+        with:
+          path: public/data/kegg.json
+          key: kegg-${{ github.run_id }}
+          restore-keys: kegg-
+
+      - name: Build KEGG pathway index
+        if: steps.commit.outputs.changed == 'true'
+        run: npm run data:kegg -- --soft --max-age-days 7
+
       - name: Run tests
         if: steps.commit.outputs.changed == 'true'
         run: npm test

@@ -1148,3 +1148,123 @@ button.search-row {
   .gene-hit-annot { white-space: normal; }
   .rank-product { max-width: 190px; }
 }
+
+/* ---------- KEGG pathway maps ---------- */
+.kegg { display: grid; gap: 12px; }
+.kegg-empty { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.kegg-ids { display: flex; flex-wrap: wrap; gap: 8px; }
+.kegg-id {
+  display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px; max-width: 100%;
+  border: 1px solid var(--border); border-radius: 8px; background: var(--panel-2);
+  color: var(--text); text-decoration: none; font-size: 12.5px;
+}
+.kegg-id:hover { border-color: var(--accent-line); background: var(--accent-soft); }
+.kegg-id-kind { font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; color: var(--accent-strong); }
+.kegg-id-name { color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 36ch; }
+.kegg-tabs { margin-top: 0; }
+.kegg-map-card { display: grid; gap: 8px; }
+.kegg-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.kegg-toolbar-actions { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.kegg-scroller {
+  border: 1px solid var(--border); border-radius: var(--radius-sm); background: #fff;
+  overflow: hidden; padding: 6px;
+}
+.kegg-scroller-full { overflow: auto; max-height: 78vh; }
+.kegg-stage { position: relative; width: 100%; margin: 0 auto; }
+.kegg-scroller-full .kegg-stage { max-width: none; }
+.kegg-img { display: block; width: 100%; height: auto; user-select: none; }
+.kegg-box {
+  position: absolute; border-radius: 2px; outline: 1.5px solid transparent;
+  transition: outline-color 0.12s, background 0.12s;
+}
+.kegg-box:hover, .kegg-box:focus-visible { outline-color: #2563eb; background: rgba(37, 99, 235, 0.16); }
+.kegg-box.on {
+  outline: 2.5px solid #e5484d; background: rgba(229, 72, 77, 0.28);
+  box-shadow: 0 0 0 4px rgba(229, 72, 77, 0.25);
+  animation: kegg-pulse 1.8s ease-in-out infinite;
+}
+@keyframes kegg-pulse {
+  0%, 100% { box-shadow: 0 0 0 3px rgba(229, 72, 77, 0.28); }
+  50% { box-shadow: 0 0 0 8px rgba(229, 72, 77, 0.05); }
+}
+.kegg-expanded {
+  position: fixed; inset: 0; z-index: 80; padding: 18px 22px; background: var(--bg-elev);
+  overflow: auto; align-content: start; box-shadow: var(--shadow-lg);
+}
+.kegg-expanded .kegg-scroller-full { max-height: calc(100vh - 120px); }
+.kegg-expanded-title { margin: 0; font-size: 18px; }
+@media (prefers-reduced-motion: reduce) { .kegg-box.on { animation: none; } }
+
+/* ---------- Gene page: protein, structure, network, neighbourhood ---------- */
+.split-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+@media (max-width: 980px) { .split-2 { grid-template-columns: minmax(0, 1fr); } }
+.linklike { border: 0; background: none; padding: 0; color: var(--accent); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+
+.protein { display: grid; gap: 16px; }
+.protein-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.protein-head .chip-row { margin-top: 0; }
+.protein-name { font-size: 16px; font-weight: 700; color: var(--text); }
+.protein-block h5 { margin: 0 0 6px; font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-dim); }
+.protein-block p { margin: 0 0 6px; font-size: 14px; line-height: 1.55; }
+.protein-block .chip-row { margin-top: 0; }
+.protein-kv { font-size: 13.5px; }
+.protein-reaction { font-family: var(--mono); font-size: 12.5px; line-height: 1.5; }
+.go-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 820px) { .go-grid { grid-template-columns: minmax(0, 1fr); } }
+.go-col { min-width: 0; }
+.go-aspect { font-size: 12.5px; font-weight: 700; color: var(--text); margin-bottom: 4px; }
+.go-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 220px; overflow: auto; font-size: 13px; }
+.go-list li { display: flex; justify-content: space-between; gap: 8px; }
+.go-ev { flex: none; font-family: var(--mono); font-size: 11px; padding: 0 5px; border-radius: 5px; background: var(--panel-2); color: var(--text-dim); height: fit-content; }
+.go-ev.exp { background: var(--accent-soft); color: var(--accent-strong); font-weight: 700; }
+
+.feature-map svg, .nbhd-svg, .string-svg { width: 100%; height: auto; display: block; }
+.fm-grid { stroke: var(--border); stroke-width: 1; }
+.fm-axis { stroke: var(--border-strong); stroke-width: 1; }
+.fm-tick { fill: var(--text-faint); font-size: 11px; font-family: var(--mono); }
+.fm-label { fill: var(--text-dim); font-size: 12px; font-weight: 600; }
+.feature-map rect { cursor: pointer; transition: opacity 0.12s; }
+.feature-map rect:focus { outline: none; stroke: var(--text); stroke-width: 1.5; }
+.fm-readout { margin: 6px 0 0; font-size: 13px; min-height: 1.4em; }
+
+.pdb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
+.pdb-card { display: grid; gap: 2px; padding: 6px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--panel); text-decoration: none; color: var(--text); transition: border-color 0.12s, transform 0.12s; }
+.pdb-card:hover { border-color: var(--accent-line); transform: translateY(-1px); }
+.pdb-card img { width: 100%; height: auto; aspect-ratio: 1; border-radius: 6px; background: #e6e6e6; object-fit: cover; }
+.pdb-id { font-weight: 700; font-size: 13px; }
+.pdb-meta { font-size: 11.5px; }
+
+.structure-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.structure-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.structure-stage { position: relative; border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; background: #fff; }
+.structure-canvas { position: relative; width: 100%; height: 380px; }
+.structure-canvas:fullscreen { height: 100vh; }
+.structure-overlay { position: absolute; inset: 0; display: grid; place-items: center; font-size: 13.5px; }
+.structure-hover { position: absolute; left: 10px; bottom: 10px; padding: 3px 8px; border-radius: 6px; background: rgba(20, 28, 38, 0.82); color: #fff; font-size: 12px; pointer-events: none; }
+.structure-meta { margin-top: 10px; }
+.plddt-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--text-dim); }
+.plddt-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.plddt-bar { display: flex; height: 6px; border-radius: 3px; overflow: hidden; margin-top: 8px; }
+.pae { margin: 10px 0 0; }
+.pae img { max-width: 360px; width: 100%; height: auto; border-radius: 6px; border: 1px solid var(--border); background: #fff; }
+.pae figcaption { font-size: 12px; margin-top: 4px; }
+
+.string-layout { display: grid; gap: 12px; }
+.string-edge { stroke: var(--text-dim); stroke-linecap: round; }
+.string-node circle { stroke: var(--panel); stroke-width: 2; transition: r 0.12s; }
+.string-node.centre circle { stroke: var(--text); stroke-width: 2.5; }
+.string-node text { fill: var(--text); font-size: 11.5px; font-weight: 600; paint-order: stroke; stroke: var(--panel); stroke-width: 3px; }
+a .string-node { cursor: pointer; }
+a:hover .string-node circle { stroke: var(--accent); }
+.string-list { margin: 0; padding: 0 0 0 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px 12px; font-size: 13px; }
+.string-list li { padding: 4px 6px; border-radius: 6px; }
+.string-list li.on { background: var(--accent-soft); }
+.string-score { display: inline-block; min-width: 42px; color: var(--accent-strong); font-weight: 700; font-size: 12px; }
+.string-ev { font-size: 11.5px; padding-left: 42px; }
+
+.nbhd-scroll { overflow-x: auto; }
+.nbhd-svg { min-width: 640px; }
+.nbhd-gene path { stroke: rgba(0, 0, 0, 0.18); stroke-width: 1; opacity: 0.82; transition: opacity 0.12s; cursor: pointer; }
+.nbhd-gene:hover path { opacity: 1; stroke: var(--text); }
+.nbhd-gene.on path { opacity: 1; stroke: var(--text); stroke-width: 2.2; }
+.nbhd-label { fill: #fff; font-size: 10.5px; font-weight: 700; pointer-events: none; font-family: var(--mono); }
