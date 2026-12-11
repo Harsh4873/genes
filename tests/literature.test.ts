@@ -297,6 +297,47 @@ describe('literatureSearch', () => {
     expect(result.backends).toEqual(['europepmc']);
   });
 
+  it('falls back to UniProt and OpenAlex papers when Europe PMC keeps failing', async () => {
+    let epmcCalls = 0;
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('europepmc')) {
+        epmcCalls += 1;
+        return { ok: false, status: 503, json: async () => ({}) } as unknown as Response;
+      }
+      if (url.includes('uniprot.org')) {
+        return {
+          ok: true,
+          json: async () => ({
+            references: [
+              { citation: { title: 'A UniProt cited paper', citationCrossReferences: [{ database: 'PubMed', id: '222' }], publicationDate: '2001' } },
+            ],
+          }),
+        } as Response;
+      }
+      if (url.includes('openalex.org')) return { ok: true, status: 200, json: async () => ({ results: [] }) } as unknown as Response;
+      throw new Error(url);
+    }));
+
+    const result = await literatureSearch([dnaA], '', { sort: 'cited' });
+    expect(epmcCalls).toBe(2);
+    expect(result.papers.map((paper) => paper.pmid)).toEqual(['222']);
+    expect(result.count).toBe(1);
+    expect(result.notice).toMatch(/Europe PMC/);
+  });
+
+  it('still reports the Europe PMC error when no other source has papers', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('europepmc')) return { ok: false, status: 503, json: async () => ({}) } as unknown as Response;
+      if (url.includes('uniprot.org')) return { ok: true, json: async () => ({ references: [] }) } as Response;
+      if (url.includes('openalex.org')) return { ok: true, status: 200, json: async () => ({ results: [] }) } as unknown as Response;
+      throw new Error(url);
+    }));
+
+    await expect(literatureSearch([dnaA], '', { sort: 'cited' })).rejects.toThrow('HTTP 503');
+  });
+
   it('caps UniProt fan-out at 12 genes', async () => {
     const urls: string[] = [];
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {

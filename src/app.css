@@ -1291,4 +1291,3 @@ a:hover .string-node circle { stroke: var(--accent); }
 .year-bar:disabled { cursor: default; }
 .year-axis { grid-row: 2; grid-column: 1 / -1; display: flex; justify-content: space-between; font-size: 11px; font-family: var(--mono); }
 .paper-show-more { margin-top: 10px; }
-.structure-detail { font-size: 11px; opacity: .7; }

@@ -421,9 +421,10 @@ export function GeneDetail({ dataset, orf }: { dataset: Dataset; orf: string }) 
 
 function GenePapers({ gene }: { gene: Gene }) {
   const [papers, setPapers] = useState<GeneLiterature | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [sort, setSort] = useState<LiteratureSort>('cited');
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -440,12 +441,12 @@ function GenePapers({ gene }: { gene: Gene }) {
         if (!controller.signal.aborted) setBusy(false);
       });
     return () => controller.abort();
-  }, [gene, sort]);
+  }, [gene, sort, attempt]);
 
   return (
     <>
       <LiteratureSortToggles value={sort} onChange={setSort} />
-      <PaperList papers={papers} busy={busy} error={error} gene={gene} pageSize={10} />
+      <PaperList papers={papers} busy={busy} error={error} gene={gene} pageSize={10} onRetry={() => setAttempt((n) => n + 1)} />
     </>
   );
 }
