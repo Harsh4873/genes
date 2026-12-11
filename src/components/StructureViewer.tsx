@@ -25,6 +25,7 @@ export function StructureViewer({ gene }: { gene: Gene }) {
   const [hovered, setHovered] = useState<Atom | null>(null);
   const [showPae, setShowPae] = useState(false);
   const [viewerError, setViewerError] = useState<string | null>(null);
+  const [viewerDetail, setViewerDetail] = useState<string | null>(null);
   const host = useRef<HTMLDivElement>(null);
   const viewer = useRef<Viewer | null>(null);
 
@@ -33,6 +34,7 @@ export function StructureViewer({ gene }: { gene: Gene }) {
     setStatus('loading');
     setModel(null);
     setViewerError(null);
+    setViewerDetail(null);
     setHovered(null);
     setSpinning(false);
     (async () => {
@@ -71,6 +73,7 @@ export function StructureViewer({ gene }: { gene: Gene }) {
       } catch (e) {
         if (!live) return;
         const msg = e instanceof Error ? e.message : String(e);
+        setViewerDetail(msg.slice(0, 160));
         setViewerError(/webgl|context/i.test(msg) ? 'This browser couldn’t start 3D graphics (WebGL), so the interactive model is off.' : 'The 3D model file didn’t load.');
         setStatus('ready');
       }
@@ -153,6 +156,7 @@ export function StructureViewer({ gene }: { gene: Gene }) {
         <p className="dim" style={{ margin: 0 }}>
           {viewerError}{' '}
           {model ? <a href={model.pageUrl} target="_blank" rel="noopener noreferrer">View it on AlphaFold DB <ExternalLink size={12} /></a> : null}
+          {viewerDetail ? <span className="structure-detail mono"> ({viewerDetail})</span> : null}
         </p>
       ) : null}
       {model ? (
