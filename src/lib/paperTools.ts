@@ -64,7 +64,7 @@ export function yearBins(papers: readonly Paper[]): YearBin[] {
   const width = max - min + 1 > 24 ? 5 : 1;
   const start = width === 5 ? Math.floor(min / 5) * 5 : min;
   const bins: YearBin[] = [];
-  for (let from = start; from <= max; from += width) bins.push({ from, to: from + width - 1, count: 0 });
+  for (let from = start; from <= max; from += width) bins.push({ from, to: Math.min(from + width - 1, max), count: 0 });
   for (const y of years) bins[Math.floor((y - start) / width)].count += 1;
   return bins;
 }
