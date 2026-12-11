@@ -279,6 +279,7 @@ export function PaperList({
   fullTextNote,
   hideFilterNote,
   pageSize,
+  onRetry,
 }: {
   papers: GeneLiterature | null;
   busy: boolean;
@@ -292,6 +293,8 @@ export function PaperList({
   hideFilterNote?: boolean;
   /** Show this many at first, with a "Show more" button. */
   pageSize?: number;
+  /** Offers a Retry button next to a load error. */
+  onRetry?: () => void;
 }) {
   const listed: readonly Gene[] = !gene ? [] : isGeneArray(gene) ? gene : [gene];
   const mention = extraTerms && !hideFilterNote ? papersAlsoMention(extraTerms) : '';
@@ -314,10 +317,25 @@ export function PaperList({
           {listed.some((item) => item.uniprot) ? ' and UniProt citations' : ''}…
         </p>
       ) : error ? (
-        <p className="lock-error">{error}</p>
+        <p className="lock-error">
+          {error}
+          {onRetry ? (
+            <>
+              {' '}
+              <button type="button" className="btn btn-sm" onClick={onRetry}>
+                <RefreshCw size={12} aria-hidden /> Retry
+              </button>
+            </>
+          ) : null}
+        </p>
       ) : papers && papers.papers.length ? (
         <>
-          {papers.scope === 'full-text' ? (
+          {papers.notice ? (
+            <p className="faint" style={{ fontSize: 12.5, marginTop: 0 }}>
+              {papers.notice}
+            </p>
+          ) : null}
+          {papers.scope === 'full-text' && !papers.notice ? (
             <p className="faint" style={{ fontSize: 12.5, marginTop: 0 }}>
               {fullTextNote ?? 'Nothing names this gene in a title or abstract, so these are full-text matches.'}
             </p>

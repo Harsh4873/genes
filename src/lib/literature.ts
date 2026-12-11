@@ -71,6 +71,8 @@ export interface GeneLiterature {
   sort: LiteratureSort;
   extraTerms: string;
   backends: LiteratureOrigin[];
+  /** Set when Europe PMC failed and the list comes from the other sources only. */
+  notice?: string;
 }
 
 export interface LiteratureOptions {
@@ -553,7 +555,14 @@ async function searchEuropePmc(
   sort: LiteratureSort,
   signal?: AbortSignal,
 ): Promise<{ count: number; papers: Paper[] }> {
-  const res = await fetch(europePmcUrl(query, pageSize, sort), { signal });
+  const url = europePmcUrl(query, pageSize, sort);
+  let res = await fetch(url, { signal });
+  if (res.status >= 500) {
+    // Europe PMC sheds load with brief 5xx bursts; one polite retry covers most of them.
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+    res = await fetch(url, { signal });
+  }
   if (!res.ok) throw new Error(`Europe PMC returned HTTP ${res.status}.`);
   const body = (await res.json()) as { hitCount?: number; resultList?: { result?: RawResult[] } };
   const papers = (body.resultList?.result ?? []).map((raw) => toPaper(raw, 'europepmc')).filter((p): p is Paper => p !== null);
@@ -600,18 +609,28 @@ export async function literatureSearch(
   const limit = options.limit ?? 25;
   const signal = options.signal;
   const hasGenes = capped.length > 0;
-  const [epmc, uniprotAll, alex] = await Promise.all([
+  const [epmcResult, uniprotAll, alex] = await Promise.all([
     searchScoped(
       (scope) => (hasGenes ? genesQuery(capped, scope, term) : termQuery(term, scope)),
       limit,
       sort,
       signal,
+    ).then(
+      (value) => ({ ok: true as const, value }),
+      (error: unknown) => ({ ok: false as const, error }),
     ),
     hasGenes ? uniprotForGenes(capped, signal) : Promise.resolve([] as Paper[]),
     openAlexPapers(capped, tokens, signal),
   ]);
   const uniprot = term ? uniprotAll.filter((paper) => titleMatchesExtra(paper.title, term)) : uniprotAll;
-  return finish(epmc, [...uniprot, ...alex], sort, term);
+  if (epmcResult.ok) return finish(epmcResult.value, [...uniprot, ...alex], sort, term);
+  if (signal?.aborted || !(uniprot.length + alex.length)) throw epmcResult.error;
+  const fallback = finish({ count: 0, papers: [], scope: 'title-abstract' }, [...uniprot, ...alex], sort, term);
+  return {
+    ...fallback,
+    count: fallback.papers.length,
+    notice: 'Europe PMC is not answering right now, so this list comes from UniProt and OpenAlex only.',
+  };
 }
 
 /**
