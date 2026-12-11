@@ -337,7 +337,7 @@ export function PaperList({
       {busy ? (
         <p className="dim" style={{ fontSize: 13.5 }}>
           <RefreshCw size={13} className="spin" aria-hidden /> Searching Europe PMC, PubMed
-          {listed.some((item) => item.uniprot) ? ', UniProt' : ''} and OpenAlex live…
+          {listed.some((item) => item.uniprot) ? ', UniProt' : ''} and OpenAlex…
         </p>
       ) : error ? (
         <p className="lock-error">

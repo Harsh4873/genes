@@ -138,7 +138,7 @@ export function ProteinPanel({ gene }: { gene: Gene }) {
       ) : null}
 
       {data.pdb.length ? <PdbGallery summary={data} /> : null}
-      <p className="panel-note">Function, GO and features from UniProtKB; structure renders from PDBe. Fetched live in your browser.</p>
+      <p className="panel-note">Loaded live from UniProt and PDBe.</p>
     </div>
   );
 }

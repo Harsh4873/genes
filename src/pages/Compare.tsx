@@ -97,10 +97,10 @@ export function Compare({ dataset }: { dataset: Dataset }) {
       <div className="container">
         <h1 style={{ fontSize: 26, display: 'flex', alignItems: 'center', gap: 10 }}><Columns3 size={24} style={{ color: 'var(--accent)' }} /> Comparison panel</h1>
         <p className="dim" style={{ maxWidth: '62ch', marginTop: 6 }}>
-          Pin genes side by side to compare annotations, locus, TMHMM, GenomegaMap omega plots, pN/pS and sequence.
+          Add two or more genes to see them next to each other.
         </p>
         <div className="card card-pad" style={{ maxWidth: 560, marginTop: 16 }}>
-          <GeneSearch genes={dataset.genes} variant="hero" placeholder="Add a gene - katG, Rv0667, gyrase..." onPick={(g) => setCompared([...compare, g.orf])} />
+          <GeneSearch genes={dataset.genes} variant="hero" placeholder="Add a gene, like katG or Rv0667" onPick={(g) => setCompared([...compare, g.orf])} />
         </div>
         <div className="section">
           <h3 style={{ fontSize: 14, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-dim)', marginBottom: 10 }}>Start from a set</h3>
@@ -138,7 +138,7 @@ export function Compare({ dataset }: { dataset: Dataset }) {
             <GeneSearch genes={dataset.genes} placeholder="Add a gene..." onPick={(g) => setCompared([...compare, g.orf])} />
           </div>
           <button className="btn btn-sm" onClick={share} disabled={!compare.length}>{copied ? <><Check size={15} /> Copied</> : <><Share2 size={15} /> Share</>}</button>
-          {copyError ? <span className="faint" role="alert" style={{ fontSize: 12 }}>Couldn’t copy — copy from the address bar.</span> : null}
+          {copyError ? <span className="faint" role="alert" style={{ fontSize: 12 }}>Couldn’t copy. Use the address bar.</span> : null}
           <button className="btn btn-ghost btn-sm" onClick={() => setCompared([])}><Trash2 size={15} /> Clear</button>
         </div>
       </div>

@@ -91,7 +91,7 @@ export function buildPlot(
       xAxis: { label: 'Δlog₂(pN/pS), diabetes − non-diabetes', min: x0, max: x1, ticks: niceTicks(x0, x1) },
       yAxis: { label: 'DPD  P(ω_DB > ω_NDB)', min: 0, max: 1, ticks: [0, 0.25, 0.5, 0.75, 1] },
       caption:
-        'Every gene with both a posterior comparison and a pN/pS pair. The Bayesian comparison runs up the y axis, the count-based one across the x axis; genes near the top right are called by both.',
+        'Genes near the top right are called by both methods.',
       guides: [
         { axis: 'y', value: thresholds.dpdHigh, label: `DPD ${thresholds.dpdHigh}` },
         { axis: 'y', value: thresholds.dpdLow, label: `DPD ${thresholds.dpdLow}` },
@@ -106,7 +106,7 @@ export function buildPlot(
       xAxis: { label: 'DPD  P(ω_DB > ω_NDB)', min: 0, max: 1, ticks: [0, 0.25, 0.5, 0.75, 1] },
       yAxis: { label: 'signed 2ΔLL, branch model M2 vs M0', min: y0, max: y1, ticks: niceTicks(y0, y1) },
       caption:
-        'The phylogenetic likelihood-ratio test against the Bayesian comparison, over the genes the branch model could fit. Beyond ±3.84 the two-ω model beats the one-ω model at α = 0.05.',
+        'Past ±3.84 the two-ω model wins at α = 0.05.',
       guides: [
         { axis: 'y', value: 3.841459, label: '2ΔLL 3.84' },
         { axis: 'y', value: -3.841459, label: '−3.84' },
@@ -120,7 +120,7 @@ export function buildPlot(
     xAxis: { label: 'posterior mean ω, non-diabetes', min: x0, max: x1, ticks: niceTicks(x0, x1) },
     yAxis: { label: 'posterior mean ω, diabetes', min: y0, max: y1, ticks: niceTicks(y0, y1) },
     caption:
-      'Posterior mean ω in one cohort against the other. Points above the diagonal carry more nonsynonymous change per synonymous change in the diabetes cohort.',
+      'Points above the diagonal changed more in the diabetes cohort.',
     guides: [
       { axis: 'x', value: 1, label: 'ω = 1' },
       { axis: 'y', value: 1, label: 'ω = 1' },

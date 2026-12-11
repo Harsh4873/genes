@@ -179,7 +179,7 @@ export function StructureViewer({ gene }: { gene: Gene }) {
             {model.entryId}
             {model.version ? ` v${model.version}` : ''}
             {model.meanPlddt !== null ? ` · mean pLDDT ${model.meanPlddt.toFixed(1)}` : ''}
-            {model.created ? ` · model ${model.created}` : ''} · drag to rotate, scroll to zoom, point at a residue for its score.
+            {model.created ? ` · model ${model.created}` : ''} · drag to rotate, scroll to zoom.
             {model.paeImageUrl ? (
               <>
                 {' '}
@@ -192,7 +192,7 @@ export function StructureViewer({ gene }: { gene: Gene }) {
           {(showPae || viewerError) && model.paeImageUrl ? (
             <figure className="pae">
               <img src={model.paeImageUrl} alt={`Predicted aligned error plot for ${model.entryId}`} loading="lazy" />
-              <figcaption className="faint">Predicted aligned error (Å). Dark blocks off the diagonal mean domains whose relative position is confident.</figcaption>
+              <figcaption className="faint">Predicted aligned error (Å). Darker means more confident.</figcaption>
             </figure>
           ) : null}
         </div>

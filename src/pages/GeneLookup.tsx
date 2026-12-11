@@ -144,8 +144,7 @@ export function GeneLookup({ dataset }: { dataset: Dataset }) {
             <BookOpen size={22} style={{ color: 'var(--accent)' }} aria-hidden /> GeneLookup
           </h1>
           <p className="dim" style={{ marginTop: 6, maxWidth: 720 }}>
-            Look up any of the {dataset.count.toLocaleString()} H37Rv genes and read what has been published.
-            Pick genes in one field and keywords such as rifampin or essential in the other, then search the literature.
+            Pick a gene, add a topic if you want one, and read the papers.
           </p>
         </div>
       </div>
@@ -411,7 +410,7 @@ function SignalUnlock({ onUnlocked }: { onUnlocked: (data: SelectionDataset) => 
         <span>
           <b>Unlock the selection dataset</b>
           <span>
-            Selection signals need the Selection Lab passphrase. Everything else on this page works without it.
+            Only the selection columns need it.
           </span>
         </span>
       </div>
@@ -683,8 +682,7 @@ function Prioritize({
         <ListOrdered size={15} aria-hidden /> GenePrioritize
       </SectionTitle>
       <p className="dim" style={{ marginTop: 0, fontSize: 13.5, maxWidth: '74ch' }}>
-        Every signal is scaled to 0–1 and combined with fixed default weights; the score is the weighted mean over the
-        signals that have data for that gene, so a gene is never punished for a measurement nobody made.
+        Each signal is scaled 0 to 1 and averaged. Missing data doesn't count against a gene.
       </p>
 
       <div className="chip-row">

@@ -536,7 +536,7 @@ describe('PubMed live search', () => {
     expect(result.count).toBe(42);
     expect(result.backends[0]).toBe('pubmed');
     expect(result.backends).not.toContain('europepmc');
-    expect(result.notice).toMatch(/live PubMed search/);
+    expect(result.notice).toMatch(/comes from PubMed/);
     expect(result.sources?.find((src) => src.id === 'europepmc')?.ok).toBe(false);
   });
 });

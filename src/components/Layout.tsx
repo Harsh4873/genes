@@ -116,9 +116,8 @@ export function Layout({ genes, children }: { genes: Gene[]; children: React.Rea
       <main id="main-content" tabIndex={-1} style={{ flex: 1 }}>{children}</main>
       <footer className="footer">
         <div>
-          MtbScope · a faster, comparison-first reimagining of the{' '}
-          <a href="https://orca2.tamu.edu/U19/" target="_blank" rel="noopener noreferrer">TB Genome Portal</a>.{' '}
-          Gene catalog from the H37Rv reference annotation.
+          MtbScope · built on data from the{' '}
+          <a href="https://orca2.tamu.edu/U19/" target="_blank" rel="noopener noreferrer">TB Genome Portal</a>.
         </div>
       </footer>
     </div>

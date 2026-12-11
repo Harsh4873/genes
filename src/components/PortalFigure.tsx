@@ -35,7 +35,7 @@ export function PortalFigure({
           <div className="portal-figure-fallback">
             <div className="portal-figure-fallback-note">
               <SourceBadge kind="representative" compact />
-              <span className="dim">Portal image unavailable — showing a local GenomegaMap/TMHMM-style sketch.</span>
+              <span className="dim">Portal image didn't load, so this is a sketch from the same data.</span>
             </div>
             {fallback}
           </div>
