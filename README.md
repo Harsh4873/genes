@@ -33,7 +33,7 @@ literature is clicked, when Enter is pressed in the keyword field, and when the 
 One gene is written as `gene=Rv0290`, so existing links keep working. Two or more are `genes=Rv0001,Rv1908c`. Keywords are
 `term=`. An old mixed `q=` bookmark is ignored and does not run a search.
 
-**Literature** is three public clients, called from the browser:
+**Literature** is four public clients, all searched live from the browser on every search:
 
 - **Europe PMC** (PubMed and PMC) is the ranked list and the displayed count. The query ORs the selected genes, ANDs the
   keyword tokens, and ANDs `(tuberculosis OR mycobacterium)`. Each gene is the OR of its ORF, symbol, and UniProt
@@ -41,6 +41,10 @@ One gene is written as `gene=Rv0290`, so existing links keep working. Two or mor
   10,390 hits that are mostly reference lists; scoped, it returns 214 papers actually about the gene. When the scoped
   query finds nothing, the search widens to full text rather than reporting an empty literature — `Rv0205` goes from 0
   papers to 3.
+- **PubMed** is searched in parallel through NCBI E-utilities (`esearch`, then `efetch` for abstracts), with the same
+  query in PubMed syntax (`[tiab]` scoping, widened to all fields when that finds nothing). Its papers are merged into
+  the Europe PMC list; when Europe PMC fails, PubMed becomes the ranked list and its hit count is shown. Calls are spaced
+  to stay under NCBI's anonymous limit of three a second, and only `tool=mtbscope` is sent, no API key or email.
 - **UniProt** curated citations are fetched once per accession (three at a time) and merged without taking over the
   ranking. With keywords, the combined list keeps a citation only when every token is in the title. Gene-only results
   skip that filter. One failed accession does not hide the Europe PMC list.

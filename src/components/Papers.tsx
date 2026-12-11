@@ -17,6 +17,7 @@ import {
 import {
   keywordTokens,
   literatureElsewhere,
+  ORIGIN_LABEL,
   type GeneLiterature,
   type LiteratureSort,
   type Paper,
@@ -27,6 +28,27 @@ function Marked({ text, terms }: { text: string; terms: readonly string[] }) {
     <>
       {highlight(text, terms).map((seg, i) => (seg.hit ? <mark key={i} className="paper-hit">{seg.text}</mark> : <span key={i}>{seg.text}</span>))}
     </>
+  );
+}
+
+function timeOf(ms: number): string {
+  return new Date(ms).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+}
+
+/** Which live sources answered this search, with each one's own hit count. */
+export function LiveSources({ papers }: { papers: GeneLiterature }) {
+  if (!papers.sources?.length) return null;
+  return (
+    <p className="lit-sources">
+      <span className="lit-live" aria-hidden />
+      Live search{papers.fetchedAt ? ` at ${timeOf(papers.fetchedAt)}` : ''}:
+      {papers.sources.map((src) => (
+        <span key={src.id} className={`lit-source${src.ok ? '' : ' down'}`} title={src.ok ? undefined : `${ORIGIN_LABEL[src.id]} didn’t answer this search`}>
+          {ORIGIN_LABEL[src.id]}
+          {src.ok ? (src.count !== null ? ` ${src.count.toLocaleString()}` : '') : ' unavailable'}
+        </span>
+      ))}
+    </p>
   );
 }
 
@@ -46,6 +68,7 @@ export function PaperRow({ paper, terms = [], onKeyword }: { paper: Paper; terms
         {paper.isReview ? <span className="tag-review">Review</span> : null}
         {paper.isPreprint ? <span className="tag-preprint">Preprint</span> : null}
         {paper.isOpenAccess ? <span className="tag-open">Open access</span> : null}
+        {paper.origins.includes('pubmed') ? <span className="tag-open">PubMed</span> : null}
         {paper.origins.includes('uniprot') ? <span className="tag-open">UniProt</span> : null}
         {paper.origins.includes('openalex') ? <span className="tag-open">OpenAlex</span> : null}
       </div>
@@ -313,8 +336,8 @@ export function PaperList({
     <>
       {busy ? (
         <p className="dim" style={{ fontSize: 13.5 }}>
-          <RefreshCw size={13} className="spin" aria-hidden /> Searching PubMed/PMC via Europe PMC
-          {listed.some((item) => item.uniprot) ? ' and UniProt citations' : ''}…
+          <RefreshCw size={13} className="spin" aria-hidden /> Searching Europe PMC, PubMed
+          {listed.some((item) => item.uniprot) ? ', UniProt' : ''} and OpenAlex live…
         </p>
       ) : error ? (
         <p className="lock-error">
@@ -330,6 +353,7 @@ export function PaperList({
         </p>
       ) : papers && papers.papers.length ? (
         <>
+          <LiveSources papers={papers} />
           {papers.notice ? (
             <p className="faint" style={{ fontSize: 12.5, marginTop: 0 }}>
               {papers.notice}

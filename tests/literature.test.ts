@@ -14,6 +14,8 @@ import {
   termQuery,
   toPaper,
   geneLiterature,
+  parsePubmedXml,
+  pubmedQuery,
 } from '../src/lib/literature';
 
 function g(over: Partial<Gene> & { orf: string }): Gene {
@@ -405,5 +407,136 @@ describe('literatureSearch', () => {
     expect(result.sets?.gene.papers.some((paper) => paper.pmid === '222')).toBe(true);
     expect(result.sets?.gene.papers.some((paper) => paper.pmid === '333')).toBe(true);
     expect(result.sets?.combined.count).toBe(7);
+  });
+});
+
+const PUBMED_XML = `<?xml version="1.0" ?>
+<PubmedArticleSet>
+<PubmedArticle>
+  <MedlineCitation Status="MEDLINE" Owner="NLM">
+    <PMID Version="1">8284673</PMID>
+    <Article PubModel="Print">
+      <Journal>
+        <JournalIssue CitedMedium="Print"><PubDate><Year>1994</Year><Month>Jan</Month></PubDate></JournalIssue>
+        <Title>Science (New York, N.Y.)</Title>
+        <ISOAbbreviation>Science</ISOAbbreviation>
+      </Journal>
+      <ArticleTitle>inhA, a gene encoding a target for isoniazid &amp; ethionamide in <i>Mycobacterium tuberculosis</i>.</ArticleTitle>
+      <Abstract>
+        <AbstractText Label="BACKGROUND">Isoniazid is widely used.</AbstractText>
+        <AbstractText Label="RESULTS">InhA is a target.</AbstractText>
+      </Abstract>
+      <AuthorList CompleteYN="Y">
+        <Author ValidYN="Y"><LastName>Banerjee</LastName><ForeName>A</ForeName><Initials>A</Initials></Author>
+        <Author ValidYN="Y"><CollectiveName>TB Consortium</CollectiveName></Author>
+      </AuthorList>
+      <PublicationTypeList><PublicationType UI="D016428">Journal Article</PublicationType><PublicationType UI="D016454">Review</PublicationType></PublicationTypeList>
+    </Article>
+    <MeshHeadingList><MeshHeading><DescriptorName UI="D007538" MajorTopicYN="N">Isoniazid</DescriptorName></MeshHeading></MeshHeadingList>
+  </MedlineCitation>
+  <PubmedData>
+    <ArticleIdList>
+      <ArticleId IdType="pubmed">8284673</ArticleId>
+      <ArticleId IdType="doi">10.1126/science.8284673</ArticleId>
+      <ArticleId IdType="pmc">PMC123</ArticleId>
+    </ArticleIdList>
+    <ReferenceList><Reference><ArticleIdList><ArticleId IdType="doi">10.9999/other</ArticleId></ArticleIdList></Reference></ReferenceList>
+  </PubmedData>
+</PubmedArticle>
+<PubmedArticle>
+  <MedlineCitation><PMID Version="1">111</PMID><Article><Journal><JournalIssue><PubDate><MedlineDate>2019 Nov-Dec</MedlineDate></PubDate></JournalIssue><Title>J</Title></Journal>
+  <ArticleTitle>Europe PMC paper about dnaA</ArticleTitle></Article></MedlineCitation>
+  <PubmedData><ArticleIdList><ArticleId IdType="pubmed">111</ArticleId></ArticleIdList></PubmedData>
+</PubmedArticle>
+</PubmedArticleSet>`;
+
+describe('PubMed live search', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const dnaA = g({ orf: 'Rv0001', gene: 'dnaA', uniprot: 'P9WNW3' });
+
+  it('builds a title/abstract PubMed query with the organism and keywords', () => {
+    expect(pubmedQuery([dnaA], 'title-abstract', 'rifampin')).toBe(
+      '("Rv0001"[tiab] OR "dnaA"[tiab] OR "P9WNW3"[tiab]) AND (tuberculosis OR mycobacterium) AND "rifampin"[tiab]',
+    );
+    expect(pubmedQuery([dnaA], 'full-text')).toBe('("Rv0001" OR "dnaA" OR "P9WNW3") AND (tuberculosis OR mycobacterium)');
+  });
+
+  it('parses efetch XML without picking up reference-list ids', () => {
+    const [first, second] = parsePubmedXml(PUBMED_XML);
+    expect(first.pmid).toBe('8284673');
+    expect(first.title).toBe('inhA, a gene encoding a target for isoniazid & ethionamide in Mycobacterium tuberculosis');
+    expect(first.abstract).toBe('BACKGROUND: Isoniazid is widely used. RESULTS: InhA is a target.');
+    expect(first.authors).toBe('Banerjee A, TB Consortium');
+    expect(first.journal).toBe('Science');
+    expect(first.year).toBe('1994');
+    expect(first.doi).toBe('10.1126/science.8284673');
+    expect(first.pmcid).toBe('PMC123');
+    expect(first.isReview).toBe(true);
+    expect(first.keywords).toContain('Isoniazid');
+    expect(first.origins).toEqual(['pubmed']);
+    expect(second.year).toBe('2019');
+    expect(second.doi).toBeNull();
+  });
+
+  function pubmedFetch(url: string): Response | null {
+    if (url.includes('esearch.fcgi')) {
+      return { ok: true, json: async () => ({ esearchresult: { count: '42', idlist: ['111', '8284673'] } }) } as Response;
+    }
+    if (url.includes('efetch.fcgi')) return { ok: true, text: async () => PUBMED_XML } as Response;
+    return null;
+  }
+
+  it('merges live PubMed papers into the Europe PMC list and reports both sources', async () => {
+    const urls: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      urls.push(url);
+      const pm = pubmedFetch(url);
+      if (pm) return pm;
+      if (url.includes('europepmc')) {
+        return {
+          ok: true,
+          json: async () => ({ hitCount: 7, resultList: { result: [{ id: '1', source: 'MED', pmid: '111', title: 'Europe PMC paper about dnaA', citedByCount: 9 }] } }),
+        } as Response;
+      }
+      if (url.includes('uniprot.org')) return { ok: true, json: async () => ({ references: [] }) } as Response;
+      if (url.includes('openalex.org')) return { ok: true, json: async () => ({ results: [] }) } as Response;
+      throw new Error(url);
+    }));
+
+    const result = await literatureSearch([dnaA], '', { sort: 'cited' });
+    const esearch = new URL(urls.find((url) => url.includes('esearch.fcgi'))!);
+    expect(esearch.searchParams.get('term')).toContain('"dnaA"[tiab]');
+    expect(esearch.toString()).not.toContain('email');
+    expect(result.papers[0]?.pmid).toBe('111');
+    expect(result.papers[0]?.origins).toEqual(['europepmc', 'pubmed']);
+    expect(result.papers.some((paper) => paper.pmid === '8284673')).toBe(true);
+    expect(result.count).toBe(7);
+    expect(result.backends).toContain('pubmed');
+    expect(result.sources?.find((src) => src.id === 'pubmed')).toEqual({ id: 'pubmed', ok: true, count: 42 });
+    expect(result.notice).toBeUndefined();
+  });
+
+  it('ranks by PubMed when Europe PMC is down', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      const pm = pubmedFetch(url);
+      if (pm) return pm;
+      if (url.includes('europepmc')) return { ok: false, status: 503, json: async () => ({}) } as unknown as Response;
+      if (url.includes('uniprot.org')) return { ok: true, json: async () => ({ references: [] }) } as Response;
+      if (url.includes('openalex.org')) return { ok: true, json: async () => ({ results: [] }) } as Response;
+      throw new Error(url);
+    }));
+
+    const result = await literatureSearch([dnaA], '', { sort: 'cited' });
+    expect(result.papers.map((paper) => paper.pmid)).toEqual(['111', '8284673']);
+    expect(result.count).toBe(42);
+    expect(result.backends[0]).toBe('pubmed');
+    expect(result.backends).not.toContain('europepmc');
+    expect(result.notice).toMatch(/live PubMed search/);
+    expect(result.sources?.find((src) => src.id === 'europepmc')?.ok).toBe(false);
   });
 });

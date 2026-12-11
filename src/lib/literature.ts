@@ -1,10 +1,12 @@
 // Literature for one or more genes, from public sources the browser can call
-// directly.
+// directly. Every source is queried live on each search.
 //
-// Europe PMC remains the ranked paper list (it already includes PubMed and PMC
-// records, and its REST API is CORS-open). UniProt curated citations are merged
-// in without displacing that ranking. OpenAlex adds one works search per
-// committed query; a failure there is ignored. Outbound chips cover PubMed,
+// Europe PMC is the primary ranked list (it already includes PubMed and PMC
+// records, and its REST API is CORS-open). PubMed itself is searched in
+// parallel through NCBI E-utilities: its papers are merged in when Europe PMC
+// answers, and it becomes the ranked list when Europe PMC does not. UniProt
+// curated citations are merged in without displacing that ranking. OpenAlex
+// adds one works search per committed query; a failure there is ignored. Outbound chips cover PubMed,
 // PMC, UniProt, Mycobrowser and the TB Genome Portal so a user can keep going
 // when the in-page list is the wrong slice.
 //
@@ -27,6 +29,9 @@ import { portalGenePage } from './portalPlots';
 const EUROPE_PMC = 'https://www.ebi.ac.uk/europepmc/webservices/rest/search';
 const UNIPROT_REST = 'https://rest.uniprot.org/uniprotkb';
 const OPENALEX = 'https://api.openalex.org/works';
+const EUTILS = 'https://eutils.ncbi.nlm.nih.gov/entrez/eutils';
+/** NCBI asks anonymous clients to stay under 3 requests a second. */
+const EUTILS_SPACING_MS = 360;
 
 /** A hand-edited URL cannot fan out into dozens of UniProt calls. */
 export const MAX_LITERATURE_GENES = 12;
@@ -34,7 +39,21 @@ const UNIPROT_CONCURRENCY = 3;
 
 export type QueryScope = 'title-abstract' | 'full-text';
 export type LiteratureSort = 'cited' | 'date' | 'relevance';
-export type LiteratureOrigin = 'europepmc' | 'uniprot' | 'openalex';
+export type LiteratureOrigin = 'europepmc' | 'pubmed' | 'uniprot' | 'openalex';
+
+export const ORIGIN_LABEL: Record<LiteratureOrigin, string> = {
+  europepmc: 'Europe PMC',
+  pubmed: 'PubMed',
+  uniprot: 'UniProt',
+  openalex: 'OpenAlex',
+};
+
+/** What each live source returned on this search. `count` is the source's own hit count where it reports one. */
+export interface SourceStatus {
+  id: LiteratureOrigin;
+  ok: boolean;
+  count: number | null;
+}
 
 export interface Paper {
   id: string;
@@ -71,6 +90,10 @@ export interface GeneLiterature {
   sort: LiteratureSort;
   extraTerms: string;
   backends: LiteratureOrigin[];
+  /** Per-source outcome of this search, in the order the panel lists them. */
+  sources?: SourceStatus[];
+  /** When the live search finished (ms since epoch). */
+  fetchedAt?: number;
   /** Set when Europe PMC failed and the list comes from the other sources only. */
   notice?: string;
 }
@@ -298,6 +321,11 @@ function mergePapers(ranked: Paper[], extra: Paper[]): Paper[] {
       existing.doi ??= paper.doi;
       existing.authors ??= paper.authors;
       existing.abstract ??= paper.abstract;
+      existing.citedBy ??= paper.citedBy;
+      existing.year ??= paper.year;
+      existing.journal ??= paper.journal;
+      if (paper.isOpenAccess) existing.isOpenAccess = true;
+      if (paper.isReview) existing.isReview = true;
       if (!existing.keywords?.length && paper.keywords?.length) existing.keywords = paper.keywords;
       existing.url = bestUrl(existing);
       continue;
@@ -320,10 +348,11 @@ function titleMatchesExtra(title: string, extraTerms: string): boolean {
   return tokens.every((token) => hay.includes(token.toLowerCase()));
 }
 
-function backendsFor(papers: Paper[]): LiteratureOrigin[] {
-  const backends: LiteratureOrigin[] = ['europepmc'];
-  if (papers.some((paper) => paper.origins.includes('uniprot'))) backends.push('uniprot');
-  if (papers.some((paper) => paper.origins.includes('openalex'))) backends.push('openalex');
+function backendsFor(papers: Paper[], europePmcOk = true): LiteratureOrigin[] {
+  const backends: LiteratureOrigin[] = europePmcOk ? ['europepmc'] : [];
+  for (const origin of ['pubmed', 'uniprot', 'openalex'] as const) {
+    if (papers.some((paper) => paper.origins.includes(origin))) backends.push(origin);
+  }
   return backends;
 }
 
@@ -549,6 +578,182 @@ async function openAlexPapers(genes: readonly Gene[], tokens: readonly string[],
   }
 }
 
+// ---------------------------------------------------------------- PubMed
+
+let eutilsNext = 0;
+
+/** Space E-utilities calls so a burst of searches stays inside NCBI's anonymous rate limit. */
+async function eutilsFetch(url: string, signal?: AbortSignal): Promise<Response> {
+  const now = Date.now();
+  const wait = Math.max(0, eutilsNext - now);
+  eutilsNext = Math.max(now, eutilsNext) + EUTILS_SPACING_MS;
+  if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
+  if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+  return fetch(url, { signal });
+}
+
+function pubmedTag(value: string, scope: QueryScope): string {
+  const clean = value.replace(/"/g, ' ').trim();
+  return scope === 'title-abstract' ? `"${clean}"[tiab]` : `"${clean}"`;
+}
+
+/** The PubMed form of `genesQuery`: identifiers OR'd, keywords AND'd, organism required. */
+export function pubmedQuery(genes: readonly Gene[], scope: QueryScope = 'title-abstract', extraTerms = ''): string {
+  const parts: string[] = [];
+  const ids = genes.flatMap((gene) => geneIdentifiers(gene)).map((name) => pubmedTag(name, scope));
+  if (ids.length) parts.push(`(${ids.join(' OR ')})`);
+  parts.push('(tuberculosis OR mycobacterium)');
+  for (const token of keywordTokens(extraTerms)) parts.push(pubmedTag(token, scope));
+  return parts.join(' AND ');
+}
+
+const XML_ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+
+function xmlText(value: string | undefined): string {
+  if (!value) return '';
+  return value
+    .replace(/<[^>]+>/g, '')
+    .replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (whole, code: string) => {
+      if (code[0] === '#') {
+        const n = code[1] === 'x' || code[1] === 'X' ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10);
+        return Number.isFinite(n) ? String.fromCodePoint(n) : whole;
+      }
+      return XML_ENTITIES[code.toLowerCase()] ?? whole;
+    })
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function firstTag(xml: string, tag: string): string | undefined {
+  const match = xml.match(new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*?)</${tag}>`));
+  return match?.[1];
+}
+
+function allTags(xml: string, tag: string): { attrs: string; body: string }[] {
+  const out: { attrs: string; body: string }[] = [];
+  const re = new RegExp(`<${tag}\\b([^>]*)>([\\s\\S]*?)</${tag}>`, 'g');
+  for (let m = re.exec(xml); m; m = re.exec(xml)) out.push({ attrs: m[1], body: m[2] });
+  return out;
+}
+
+function articleId(xml: string, type: string): string | null {
+  // The article's own ids sit before its reference list, which carries other papers' ids.
+  const own = xml.split('<ReferenceList')[0];
+  const hit = allTags(own, 'ArticleId').find((row) => new RegExp(`IdType="${type}"`, 'i').test(row.attrs));
+  return hit ? xmlText(hit.body) || null : null;
+}
+
+/** Parse an E-utilities efetch PubMed XML document into papers, in document order. */
+export function parsePubmedXml(xml: string): Paper[] {
+  const papers: Paper[] = [];
+  const articles = xml.match(/<PubmedArticle\b[\s\S]*?<\/PubmedArticle>/g) ?? [];
+  for (const article of articles) {
+    const pmid = xmlText(firstTag(article, 'PMID'));
+    const title = xmlText(firstTag(article, 'ArticleTitle'));
+    if (!pmid || !title) continue;
+    const abstract = allTags(firstTag(article, 'Abstract') ?? '', 'AbstractText')
+      .map((row) => {
+        const label = row.attrs.match(/Label="([^"]+)"/)?.[1];
+        const text = xmlText(row.body);
+        return label && text ? `${xmlText(label)}: ${text}` : text;
+      })
+      .filter(Boolean)
+      .join(' ');
+    const authors = allTags(firstTag(article, 'AuthorList') ?? '', 'Author')
+      .map((row) => {
+        const collective = xmlText(firstTag(row.body, 'CollectiveName'));
+        if (collective) return collective;
+        const last = xmlText(firstTag(row.body, 'LastName'));
+        const initials = xmlText(firstTag(row.body, 'Initials'));
+        return [last, initials].filter(Boolean).join(' ');
+      })
+      .filter(Boolean);
+    const journal = firstTag(article, 'Journal') ?? '';
+    const pubDate = firstTag(journal, 'PubDate') ?? '';
+    const year = (xmlText(firstTag(pubDate, 'Year')) || xmlText(firstTag(pubDate, 'MedlineDate'))).match(/\d{4}/)?.[0];
+    const elocDoi = allTags(article, 'ELocationID').find((row) => /EIdType="doi"/i.test(row.attrs));
+    const doi = (elocDoi ? xmlText(elocDoi.body) : '') || articleId(article, 'doi');
+    const pmcid = articleId(article, 'pmc');
+    const pubTypes = allTags(firstTag(article, 'PublicationTypeList') ?? '', 'PublicationType').map((row) => xmlText(row.body));
+    const keywords = allTags(article, 'Keyword').map((row) => xmlText(row.body));
+    const mesh = allTags(firstTag(article, 'MeshHeadingList') ?? '', 'DescriptorName').map((row) => ({ descriptorName: xmlText(row.body) }));
+    const paper = toPaper(
+      {
+        id: pmid,
+        source: 'MED',
+        pmid,
+        pmcid: pmcid ?? undefined,
+        doi: doi || undefined,
+        title,
+        authorString: authors.length ? authors.join(', ') : undefined,
+        journalTitle: xmlText(firstTag(journal, 'ISOAbbreviation')) || xmlText(firstTag(journal, 'Title')) || undefined,
+        pubYear: year,
+        pubType: pubTypes.join('; '),
+        pubTypeList: { pubType: pubTypes },
+        abstractText: abstract || undefined,
+        keywordList: { keyword: keywords },
+        meshHeadingList: { meshHeading: mesh },
+      },
+      'pubmed',
+    );
+    if (paper) papers.push(paper);
+  }
+  return papers;
+}
+
+async function searchPubmed(
+  term: string,
+  limit: number,
+  sort: LiteratureSort,
+  signal?: AbortSignal,
+): Promise<{ count: number; papers: Paper[] }> {
+  const params = new URLSearchParams({
+    db: 'pubmed',
+    term,
+    retmode: 'json',
+    retmax: String(Math.min(Math.max(limit, 1), 100)),
+    sort: sort === 'date' ? 'pub_date' : 'relevance',
+    tool: 'mtbscope',
+  });
+  const res = await eutilsFetch(`${EUTILS}/esearch.fcgi?${params.toString()}`, signal);
+  if (!res.ok) throw new Error(`PubMed returned HTTP ${res.status}.`);
+  const body = (await res.json()) as { esearchresult?: { count?: string; idlist?: string[] } };
+  const ids = body.esearchresult?.idlist ?? [];
+  const count = Number(body.esearchresult?.count ?? ids.length) || 0;
+  if (!ids.length) return { count, papers: [] };
+  const fetchParams = new URLSearchParams({ db: 'pubmed', id: ids.join(','), retmode: 'xml', tool: 'mtbscope' });
+  const xmlRes = await eutilsFetch(`${EUTILS}/efetch.fcgi?${fetchParams.toString()}`, signal);
+  if (!xmlRes.ok) throw new Error(`PubMed returned HTTP ${xmlRes.status}.`);
+  const parsed = parsePubmedXml(await xmlRes.text());
+  // Keep PubMed's own order (relevance or date), which efetch does not promise to preserve.
+  const rank = new Map(ids.map((id, index) => [id, index]));
+  parsed.sort((a, b) => (rank.get(a.pmid ?? '') ?? 1e9) - (rank.get(b.pmid ?? '') ?? 1e9));
+  return { count, papers: parsed };
+}
+
+/** Title/abstract first, all fields only when that finds nothing, like the Europe PMC search. */
+async function pubmedScoped(
+  genes: readonly Gene[],
+  term: string,
+  limit: number,
+  sort: LiteratureSort,
+  signal?: AbortSignal,
+): Promise<{ count: number; papers: Paper[]; scope: QueryScope }> {
+  const scoped = await searchPubmed(pubmedQuery(genes, 'title-abstract', term), limit, sort, signal);
+  if (scoped.count > 0) return { ...scoped, scope: 'title-abstract' };
+  const wide = await searchPubmed(pubmedQuery(genes, 'full-text', term), limit, sort, signal);
+  return { ...wide, scope: 'full-text' };
+}
+
+type Settled<T> = { ok: true; value: T } | { ok: false; error: unknown };
+
+function settle<T>(promise: Promise<T>): Promise<Settled<T>> {
+  return promise.then(
+    (value) => ({ ok: true as const, value }),
+    (error: unknown) => ({ ok: false as const, error }),
+  );
+}
+
 async function searchEuropePmc(
   query: string,
   pageSize: number,
@@ -593,8 +798,10 @@ function emptyLiterature(sort: LiteratureSort): GeneLiterature {
 }
 
 /**
- * One committed search. Europe PMC is ranked and counted. UniProt is fetched
- * once per accession. OpenAlex is one request, appended after that ranking.
+ * One committed search. Europe PMC is ranked and counted; PubMed is searched
+ * live alongside it and takes over the ranking if Europe PMC is down. UniProt
+ * is fetched once per accession. OpenAlex is one request, appended after that
+ * ranking.
  */
 export async function literatureSearch(
   genes: readonly Gene[],
@@ -609,27 +816,52 @@ export async function literatureSearch(
   const limit = options.limit ?? 25;
   const signal = options.signal;
   const hasGenes = capped.length > 0;
-  const [epmcResult, uniprotAll, alex] = await Promise.all([
-    searchScoped(
-      (scope) => (hasGenes ? genesQuery(capped, scope, term) : termQuery(term, scope)),
-      limit,
-      sort,
-      signal,
-    ).then(
-      (value) => ({ ok: true as const, value }),
-      (error: unknown) => ({ ok: false as const, error }),
+  const [epmcResult, pubmedResult, uniprotAll, alex] = await Promise.all([
+    settle(
+      searchScoped(
+        (scope) => (hasGenes ? genesQuery(capped, scope, term) : termQuery(term, scope)),
+        limit,
+        sort,
+        signal,
+      ),
     ),
+    settle(pubmedScoped(capped, term, limit, sort, signal)),
     hasGenes ? uniprotForGenes(capped, signal) : Promise.resolve([] as Paper[]),
     openAlexPapers(capped, tokens, signal),
   ]);
   const uniprot = term ? uniprotAll.filter((paper) => titleMatchesExtra(paper.title, term)) : uniprotAll;
-  if (epmcResult.ok) return finish(epmcResult.value, [...uniprot, ...alex], sort, term);
-  if (signal?.aborted || !(uniprot.length + alex.length)) throw epmcResult.error;
+  const pubmed = pubmedResult.ok ? pubmedResult.value : null;
+  const sources: SourceStatus[] = [
+    { id: 'europepmc', ok: epmcResult.ok, count: epmcResult.ok ? epmcResult.value.count : null },
+    { id: 'pubmed', ok: pubmedResult.ok, count: pubmed ? pubmed.count : null },
+  ];
+  if (hasGenes) sources.push({ id: 'uniprot', ok: true, count: uniprot.length });
+  sources.push({ id: 'openalex', ok: true, count: alex.length });
+  const fetchedAt = Date.now();
+  if (epmcResult.ok) {
+    const result = finish(epmcResult.value, [...(pubmed?.papers ?? []), ...uniprot, ...alex], sort, term);
+    return { ...result, sources, fetchedAt };
+  }
+  if (signal?.aborted) throw epmcResult.error;
+  if (pubmed && (pubmed.count > 0 || !(uniprot.length + alex.length))) {
+    const result = finish(pubmed, [...uniprot, ...alex], sort, term);
+    return {
+      ...result,
+      backends: backendsFor(result.papers, false),
+      sources,
+      fetchedAt,
+      notice: 'Europe PMC isn’t answering right now, so this list is ranked by a live PubMed search. Citation counts show only where OpenAlex has the paper.',
+    };
+  }
+  if (!(uniprot.length + alex.length)) throw epmcResult.error;
   const fallback = finish({ count: 0, papers: [], scope: 'title-abstract' }, [...uniprot, ...alex], sort, term);
   return {
     ...fallback,
+    backends: backendsFor(fallback.papers, false),
     count: fallback.papers.length,
-    notice: 'Europe PMC is not answering right now, so this list comes from UniProt and OpenAlex only.',
+    sources,
+    fetchedAt,
+    notice: 'Europe PMC and PubMed aren’t answering right now, so this list comes from live UniProt and OpenAlex results only.',
   };
 }
 
@@ -655,21 +887,49 @@ export async function literatureSets(
   if (!(hasGenes && hasTerms)) {
     return { single: await literatureSearch(capped, term, { ...options, limit, sort, signal }), sets: null };
   }
-  const [combinedEpmc, genesEpmc, termsEpmc, uniprotAll, alex] = await Promise.all([
-    searchScoped((scope) => genesQuery(capped, scope, term), limit, sort, signal),
-    searchScoped((scope) => genesQuery(capped, scope), limit, sort, signal),
-    searchScoped((scope) => termQuery(term, scope), limit, sort, signal),
+  const [combinedTry, genesTry, termsTry, pubmedCombined, uniprotAll, alex] = await Promise.all([
+    settle(searchScoped((scope) => genesQuery(capped, scope, term), limit, sort, signal)),
+    settle(searchScoped((scope) => genesQuery(capped, scope), limit, sort, signal)),
+    settle(searchScoped((scope) => termQuery(term, scope), limit, sort, signal)),
+    settle(pubmedScoped(capped, term, limit, sort, signal)),
     uniprotForGenes(capped, signal),
     openAlexPapers(capped, tokens, signal),
   ]);
+  // A set whose Europe PMC search failed is ranked by the same query on PubMed instead.
+  const ranked = async (
+    attempt: Settled<{ count: number; papers: Paper[]; scope: QueryScope }>,
+    pubmedFor: () => Promise<{ count: number; papers: Paper[]; scope: QueryScope }>,
+  ) => {
+    if (attempt.ok) return { value: attempt.value, live: true };
+    if (signal?.aborted) throw attempt.error;
+    try {
+      return { value: await pubmedFor(), live: false };
+    } catch {
+      throw attempt.error;
+    }
+  };
+  const combinedEpmc = await ranked(combinedTry, async () => {
+    if (pubmedCombined.ok) return pubmedCombined.value;
+    throw pubmedCombined.error;
+  });
+  const genesEpmc = await ranked(genesTry, () => pubmedScoped(capped, '', limit, sort, signal));
+  const termsEpmc = await ranked(termsTry, () => pubmedScoped([], term, limit, sort, signal));
   const geneUniprot = uniprotAll.map(copyPaper);
   const combinedUniprot = geneUniprot.filter((paper) => titleMatchesExtra(paper.title, term)).map(copyPaper);
+  const pubmedExtra = combinedEpmc.live && pubmedCombined.ok ? pubmedCombined.value.papers.map(copyPaper) : [];
+  const fetchedAt = Date.now();
+  const label = (set: GeneLiterature, live: boolean): GeneLiterature => ({
+    ...set,
+    backends: backendsFor(set.papers, live),
+    fetchedAt,
+    notice: live ? undefined : 'Europe PMC isn’t answering right now, so this list is ranked by a live PubMed search.',
+  });
   return {
     single: null,
     sets: {
-      combined: finish(combinedEpmc, [...combinedUniprot, ...alex], sort, term),
-      gene: finish(genesEpmc, geneUniprot, sort, ''),
-      terms: finish(termsEpmc, [], sort, term),
+      combined: label(finish(combinedEpmc.value, [...pubmedExtra, ...combinedUniprot, ...alex], sort, term), combinedEpmc.live),
+      gene: label(finish(genesEpmc.value, geneUniprot, sort, ''), genesEpmc.live),
+      terms: label(finish(termsEpmc.value, [], sort, term), termsEpmc.live),
     },
   };
 }
