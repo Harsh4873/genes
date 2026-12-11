@@ -24,6 +24,7 @@ export function StructureViewer({ gene }: { gene: Gene }) {
   const [spinning, setSpinning] = useState(false);
   const [hovered, setHovered] = useState<Atom | null>(null);
   const [showPae, setShowPae] = useState(false);
+  const [viewerError, setViewerError] = useState<string | null>(null);
   const host = useRef<HTMLDivElement>(null);
   const viewer = useRef<Viewer | null>(null);
 
@@ -31,34 +32,49 @@ export function StructureViewer({ gene }: { gene: Gene }) {
     let live = true;
     setStatus('loading');
     setModel(null);
+    setViewerError(null);
     setHovered(null);
     setSpinning(false);
     (async () => {
-      const m = await fetchAlphaFold(gene.uniprot);
+      let m: AlphaFoldModel | null;
+      try {
+        m = await fetchAlphaFold(gene.uniprot);
+      } catch {
+        if (live) setStatus('error');
+        return;
+      }
       if (!live) return;
       if (!m) {
         setStatus('none');
         return;
       }
       setModel(m);
-      const [pdbText, lib] = await Promise.all([
-        fetch(m.pdbUrl).then((r) => {
-          if (!r.ok) throw new Error(`AlphaFold file HTTP ${r.status}`);
-          return r.text();
-        }),
-        import('3dmol'),
-      ]);
-      if (!live || !host.current) return;
-      const $3Dmol = ((lib as { createViewer?: unknown }).createViewer ? lib : (lib as { default: unknown }).default) as {
-        createViewer: (el: HTMLElement, opts: object) => Viewer;
-      };
-      host.current.innerHTML = '';
-      const v = $3Dmol.createViewer(host.current, { backgroundColor: 'white', antialias: true });
-      v.addModel(pdbText, 'pdb');
-      viewer.current = v;
-      v.setHoverable({}, true, (atom) => setHovered(atom), () => setHovered(null));
-      setStatus('ready');
-    })().catch(() => live && setStatus('error'));
+      try {
+        const [pdbText, lib] = await Promise.all([
+          fetch(m.pdbUrl).then((r) => {
+            if (!r.ok) throw new Error(`model file HTTP ${r.status}`);
+            return r.text();
+          }),
+          import('3dmol'),
+        ]);
+        if (!live || !host.current) return;
+        const $3Dmol = ((lib as { createViewer?: unknown }).createViewer ? lib : (lib as { default: unknown }).default) as {
+          createViewer: (el: HTMLElement, opts: object) => Viewer | null;
+        };
+        host.current.innerHTML = '';
+        const v = $3Dmol.createViewer(host.current, { backgroundColor: 'white', antialias: true });
+        if (!v) throw new Error('no WebGL');
+        v.addModel(pdbText, 'pdb');
+        viewer.current = v;
+        v.setHoverable({}, true, (atom) => setHovered(atom), () => setHovered(null));
+        setStatus('ready');
+      } catch (e) {
+        if (!live) return;
+        const msg = e instanceof Error ? e.message : String(e);
+        setViewerError(/webgl|context/i.test(msg) ? 'This browser couldn’t start 3D graphics (WebGL), so the interactive model is off.' : 'The 3D model file didn’t load.');
+        setStatus('ready');
+      }
+    })();
     return () => {
       live = false;
       viewer.current?.clear();
@@ -108,13 +124,13 @@ export function StructureViewer({ gene }: { gene: Gene }) {
           <button type="button" className={`segmented-item${mode === 'rainbow' ? ' on' : ''}`} onClick={() => setMode('rainbow')}>N → C</button>
         </div>
         <div className="structure-actions">
-          <button type="button" className="btn btn-sm" onClick={() => setSpinning((s) => !s)} disabled={status !== 'ready'}>
+          <button type="button" className="btn btn-sm" onClick={() => setSpinning((s) => !s)} disabled={status !== 'ready' || !!viewerError}>
             {spinning ? <Pause size={13} /> : <Play size={13} />} {spinning ? 'Stop' : 'Spin'}
           </button>
-          <button type="button" className="btn btn-sm" onClick={() => { viewer.current?.zoomTo(); viewer.current?.render(); }} disabled={status !== 'ready'}>
+          <button type="button" className="btn btn-sm" onClick={() => { viewer.current?.zoomTo(); viewer.current?.render(); }} disabled={status !== 'ready' || !!viewerError}>
             <RotateCcw size={13} /> Reset view
           </button>
-          <button type="button" className="btn btn-sm" onClick={() => host.current?.requestFullscreen?.()} disabled={status !== 'ready'}>
+          <button type="button" className="btn btn-sm" onClick={() => host.current?.requestFullscreen?.()} disabled={status !== 'ready' || !!viewerError}>
             <Maximize2 size={13} /> Full screen
           </button>
           {model ? (
@@ -124,7 +140,7 @@ export function StructureViewer({ gene }: { gene: Gene }) {
           ) : null}
         </div>
       </div>
-      <div className="structure-stage">
+      <div className="structure-stage" hidden={!!viewerError}>
         <div ref={host} className="structure-canvas" aria-label={`AlphaFold model of ${gene.name}`} />
         {status === 'loading' ? <div className="structure-overlay dim">Loading the AlphaFold model…</div> : null}
         {hovered?.resi ? (
@@ -133,6 +149,12 @@ export function StructureViewer({ gene }: { gene: Gene }) {
           </div>
         ) : null}
       </div>
+      {viewerError ? (
+        <p className="dim" style={{ margin: 0 }}>
+          {viewerError}{' '}
+          {model ? <a href={model.pageUrl} target="_blank" rel="noopener noreferrer">View it on AlphaFold DB <ExternalLink size={12} /></a> : null}
+        </p>
+      ) : null}
       {model ? (
         <div className="structure-meta">
           {mode === 'plddt' ? (
@@ -164,7 +186,7 @@ export function StructureViewer({ gene }: { gene: Gene }) {
               </>
             ) : null}
           </p>
-          {showPae && model.paeImageUrl ? (
+          {(showPae || viewerError) && model.paeImageUrl ? (
             <figure className="pae">
               <img src={model.paeImageUrl} alt={`Predicted aligned error plot for ${model.entryId}`} loading="lazy" />
               <figcaption className="faint">Predicted aligned error (Å). Dark blocks off the diagonal mean domains whose relative position is confident.</figcaption>
