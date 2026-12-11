@@ -8,6 +8,7 @@ import { fmtInt } from '../lib/format';
 import { GeneSearch } from '../components/GeneSearch';
 import { Donut } from '../components/Charts';
 import { SourceBadge } from '../components/common';
+import { GenomeRing } from '../components/GenomeRing';
 
 const FEATURED = ['Rv1908c', 'Rv0667', 'Rv1484', 'Rv0006', 'Rv0001', 'Rv3875', 'Rv3133c', 'Rv2031c'];
 
@@ -33,35 +34,36 @@ export function Home({ dataset }: { dataset: Dataset }) {
 
   return (
     <div className="container">
-      <section className="hero">
-        <DnaStrip />
-        <h1>The tuberculosis genome, built for comparison.</h1>
-        <p className="lede">
-          Search the H37Rv catalog and open lean gene pages with portal annotations, TMHMM topology, GenomegaMap omega plots,
-          lineage pN/pS, protein sequence, and papers — then compare genes side by side. GeneLookup takes catalog genes
-          and keywords in two separate fields.
-        </p>
-        <div className="hero-search">
-          <GeneSearch genes={dataset.genes} variant="hero" placeholder="Try katG, Rv0667, gyrase, or “efflux transporter”…" />
+      <section className="hero hero-split">
+        <div className="hero-copy">
+          <div className="hero-kicker">Mycobacterium tuberculosis H37Rv</div>
+          <h1>Every TB gene, one search away.</h1>
+          <p className="lede">
+            Look up a gene, see what's known about it, read the papers, and line a few up side by side.
+          </p>
+          <div className="hero-search">
+            <GeneSearch genes={dataset.genes} variant="hero" placeholder="Try katG, Rv0667, gyrase or efflux" />
+          </div>
+          <div style={{ display: 'flex', gap: 10, marginTop: 16, flexWrap: 'wrap' }}>
+            <a className="btn btn-primary" href={href('browse')}><Table2 size={16} /> Browse genes</a>
+            <a className="btn" href={href('lookup')}><BookOpen size={16} /> GeneLookup</a>
+            <a className="btn" href={href('compare')}><Columns3 size={16} /> Compare</a>
+          </div>
+          <div style={{ marginTop: 18, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            <span className="faint" style={{ fontSize: 13 }}>Jump to:</span>
+            {featured.map((g) => (
+              <a key={g!.orf} className="chip" href={href(`gene/${g!.orf}`)}>
+                <span className="mono">{g!.orf}</span>
+                {g!.gene ? <span style={{ color: 'var(--accent-strong)' }}>{g!.gene}</span> : null}
+              </a>
+            ))}
+          </div>
+          <div className="source-strip home-source-strip" aria-label="Data source">
+            <SourceBadge kind="reference" />
+            <span className="dim">{fmtInt(dataset.count)} genes from the H37Rv reference annotation.</span>
+          </div>
         </div>
-        <div className="source-strip home-source-strip" aria-label="Data source summary">
-          <SourceBadge kind="reference" />
-          <span className="dim">Exact {fmtInt(dataset.count)}-gene catalog plus published portal plot assets.</span>
-        </div>
-        <div style={{ display: 'flex', gap: 10, marginTop: 18, flexWrap: 'wrap' }}>
-          <a className="btn btn-primary" href={href('browse')}><Table2 size={16} /> Browse genes</a>
-          <a className="btn" href={href('lookup')}><BookOpen size={16} /> GeneLookup</a>
-          <a className="btn" href={href('compare')}><Columns3 size={16} /> Open comparison panel</a>
-        </div>
-        <div style={{ marginTop: 20, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-          <span className="faint" style={{ fontSize: 13 }}>Jump to:</span>
-          {featured.map((g) => (
-            <a key={g!.orf} className="chip" href={href(`gene/${g!.orf}`)}>
-              <span className="mono">{g!.orf}</span>
-              {g!.gene ? <span style={{ color: 'var(--accent-strong)' }}>{g!.gene}</span> : null}
-            </a>
-          ))}
-        </div>
+        <GenomeRing genes={dataset.genes} />
       </section>
 
       <section className="section">
@@ -81,7 +83,7 @@ export function Home({ dataset }: { dataset: Dataset }) {
               <SourceBadge kind="reference" compact />
             </div>
             <p className="dim" style={{ fontSize: 13.5, margin: '0 0 8px' }}>
-              Class assignment from product annotation. Click a slice to open the browser filtered to that class.
+              Click a slice to see those genes.
             </p>
             <div style={{ display: 'flex', gap: 22, alignItems: 'center', flexWrap: 'wrap' }}>
               <Donut data={donut} size={190} onSlice={(label) => {
@@ -106,24 +108,24 @@ export function Home({ dataset }: { dataset: Dataset }) {
           <div style={{ display: 'grid', gap: 16, alignContent: 'start' }}>
             <a className="link-card" href={href('lookup')}>
               <h3><BookOpen size={18} style={{ color: 'var(--accent)' }} /> GeneLookup</h3>
-              <p>Pick genes and keywords in two fields, then read the papers that match them.</p>
+              <p>Find papers on a gene, or on a gene and a topic.</p>
               <span className="btn btn-ghost btn-sm" style={{ marginTop: 10, paddingLeft: 0 }}>Look up a gene <ArrowRight size={15} /></span>
             </a>
             {SELECTION_VISIBLE ? (
               <a className="link-card" href={href('selection')}>
                 <h3><FlaskConical size={18} style={{ color: 'var(--accent)' }} /> Selection Lab</h3>
-                <p>A genome-wide differential-selection workspace. Passphrase required — the dataset is published encrypted.</p>
+                <p>Genome-wide selection data. Needs a passphrase.</p>
                 <span className="btn btn-ghost btn-sm" style={{ marginTop: 10, paddingLeft: 0 }}>Open the Lab <ArrowRight size={15} /></span>
               </a>
             ) : null}
             <a className="link-card" href={href('compare')}>
-              <h3><Columns3 size={18} style={{ color: 'var(--accent)' }} /> Multi-gene comparison</h3>
-              <p>Line up annotations, TMHMM, omega plots, pN/pS and sequence across genes. Shareable by URL.</p>
+              <h3><Columns3 size={18} style={{ color: 'var(--accent)' }} /> Compare genes</h3>
+              <p>Put a few genes next to each other. The link keeps your picks.</p>
               <span className="btn btn-ghost btn-sm" style={{ marginTop: 10, paddingLeft: 0 }}>Compare genes <ArrowRight size={15} /></span>
             </a>
             <a className="link-card" href={href('browse')}>
               <h3><Table2 size={18} style={{ color: 'var(--accent)' }} /> Gene browser</h3>
-              <p>Search and filter the H37Rv catalog by class, strand and length.</p>
+              <p>Filter every gene by class, strand and length.</p>
             </a>
           </div>
         </div>
@@ -140,26 +142,5 @@ export function Home({ dataset }: { dataset: Dataset }) {
         </div>
       </section>
     </div>
-  );
-}
-
-function DnaStrip() {
-  const rungs = Array.from({ length: 22 });
-  return (
-    <svg className="dna-strip" viewBox="0 0 200 400" fill="none" aria-hidden="true">
-      {rungs.map((_, i) => {
-        const y = i * 19 + 8;
-        const phase = Math.sin(i * 0.6);
-        const x1 = 100 + phase * 60;
-        const x2 = 100 - phase * 60;
-        return (
-          <g key={i}>
-            <line x1={x1} y1={y} x2={x2} y2={y} stroke="var(--accent)" strokeWidth={2} strokeOpacity={0.5} />
-            <circle cx={x1} cy={y} r={3.4} fill="var(--accent)" fillOpacity={0.8} />
-            <circle cx={x2} cy={y} r={3.4} fill="var(--accent-strong)" fillOpacity={0.7} />
-          </g>
-        );
-      })}
-    </svg>
   );
 }
