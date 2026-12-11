@@ -56,6 +56,11 @@ export interface Paper {
   doiUrl: string | null;
   europepmcUrl: string | null;
   origins: LiteratureOrigin[];
+  /** Plain-text abstract when the source returns one. */
+  abstract?: string | null;
+  /** Author keywords and MeSH headings, deduplicated. */
+  keywords?: string[];
+  isReview?: boolean;
 }
 
 export interface GeneLiterature {
@@ -197,6 +202,37 @@ interface RawResult {
   citedByCount?: number;
   pubType?: string;
   isOpenAccess?: string;
+  abstractText?: string;
+  keywordList?: { keyword?: string[] };
+  meshHeadingList?: { meshHeading?: { descriptorName?: string }[] };
+  pubTypeList?: { pubType?: string[] };
+}
+
+/** Europe PMC abstracts carry light HTML (<h4>, <i>, <sup>); keep the words only. */
+export function plainAbstract(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const text = value
+    .replace(/<\/?(h\d|p|br)[^>]*>/gi, ' ')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, '&')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return text || null;
+}
+
+function rawKeywords(raw: RawResult): string[] {
+  const out: string[] = [];
+  const add = (value: string | undefined) => {
+    const v = value?.replace(/\s+/g, ' ').trim();
+    if (v && v.length <= 60 && !out.some((x) => x.toLowerCase() === v.toLowerCase())) out.push(v);
+  };
+  for (const k of raw.keywordList?.keyword ?? []) add(k);
+  for (const m of raw.meshHeadingList?.meshHeading ?? []) add(m.descriptorName);
+  return out.slice(0, 12);
 }
 
 export function toPaper(raw: RawResult, origin: LiteratureOrigin = 'europepmc'): Paper | null {
@@ -221,6 +257,9 @@ export function toPaper(raw: RawResult, origin: LiteratureOrigin = 'europepmc'):
     citedBy: typeof raw.citedByCount === 'number' ? raw.citedByCount : null,
     isPreprint: /preprint/i.test(raw.pubType ?? '') || source === 'PPR',
     isOpenAccess: raw.isOpenAccess === 'Y',
+    abstract: plainAbstract(raw.abstractText),
+    keywords: rawKeywords(raw),
+    isReview: /review/i.test([raw.pubType ?? '', ...(raw.pubTypeList?.pubType ?? [])].join(' ')),
     url: '',
     pubmedUrl: pmid ? pubmedUrlFor(pmid) : null,
     pmcUrl: pmcid ? pmcUrlFor(pmcid) : null,
@@ -256,6 +295,8 @@ function mergePapers(ranked: Paper[], extra: Paper[]): Paper[] {
       existing.pmcid ??= paper.pmcid;
       existing.doi ??= paper.doi;
       existing.authors ??= paper.authors;
+      existing.abstract ??= paper.abstract;
+      if (!existing.keywords?.length && paper.keywords?.length) existing.keywords = paper.keywords;
       existing.url = bestUrl(existing);
       continue;
     }
@@ -267,7 +308,7 @@ function mergePapers(ranked: Paper[], extra: Paper[]): Paper[] {
 }
 
 function copyPaper(paper: Paper): Paper {
-  return { ...paper, origins: [...paper.origins] };
+  return { ...paper, origins: [...paper.origins], keywords: paper.keywords ? [...paper.keywords] : paper.keywords };
 }
 
 function titleMatchesExtra(title: string, extraTerms: string): boolean {
@@ -471,6 +512,7 @@ function openAlexPaper(work: OpenAlexWork, genes: readonly Gene[], tokens: reado
       pubYear: typeof work.publication_year === 'number' ? String(work.publication_year) : undefined,
       citedByCount: typeof work.cited_by_count === 'number' ? work.cited_by_count : undefined,
       isOpenAccess: work.open_access?.is_oa ? 'Y' : undefined,
+      abstractText: abstract || undefined,
     },
     'openalex',
   );

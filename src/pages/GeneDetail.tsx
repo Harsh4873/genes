@@ -430,7 +430,7 @@ function GenePapers({ gene }: { gene: Gene }) {
     setPapers(null);
     setError(null);
     setBusy(true);
-    geneLiterature(gene, { limit: 12, sort, signal: controller.signal })
+    geneLiterature(gene, { limit: 50, sort, signal: controller.signal })
       .then(setPapers)
       .catch((e: unknown) => {
         if (controller.signal.aborted) return;
@@ -445,7 +445,7 @@ function GenePapers({ gene }: { gene: Gene }) {
   return (
     <>
       <LiteratureSortToggles value={sort} onChange={setSort} />
-      <PaperList papers={papers} busy={busy} error={error} gene={gene} />
+      <PaperList papers={papers} busy={busy} error={error} gene={gene} pageSize={10} />
     </>
   );
 }
