@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, Fragment } from 'react';
 import { ArrowLeft, ArrowRight, Columns3, Check, Plus, ExternalLink, Link2, TriangleAlert, RefreshCw, BookOpen } from 'lucide-react';
 import type { Dataset, Gene } from '../lib/types';
 import { category } from '../lib/categories';
-import { EXTERNAL_LINKS } from '../lib/external';
+import { EXTERNAL_LINKS, normalizeUniprot, uniprotRecordUrl } from '../lib/external';
 import { href } from '../lib/router';
 import { SELECTION_VISIBLE } from '../lib/selectionVisibility';
 import { fmtCoord, fmtInt } from '../lib/format';
@@ -10,7 +10,7 @@ import { compareStore, useCompare } from '../lib/compareStore';
 import { annotationRows, formatPnps } from '../lib/portalEnrichment';
 import { usePortalEnrichment } from '../lib/usePortalEnrichment';
 import { geneLiterature, type GeneLiterature, type LiteratureSort } from '../lib/literature';
-import { CategoryTag, Provenance, SectionTitle, SourceBadge, StrandBadge } from '../components/common';
+import { CategoryTag, Provenance, SectionTitle, SourceBadge, SourceLink, StrandBadge } from '../components/common';
 import { OmegaPlot, TmhmmPlot } from '../components/Charts';
 import { PortalFigure } from '../components/PortalFigure';
 import { LiteratureSortToggles, PaperList } from '../components/Papers';
@@ -18,7 +18,8 @@ import { KeggPathways } from '../components/KeggPathways';
 import { ProteinPanel } from '../components/ProteinPanel';
 import { StructureViewer } from '../components/StructureViewer';
 import { StringNetwork } from '../components/StringNetwork';
-import { GenomeNeighborhood } from '../components/GenomeNeighborhood';
+import { GenomeNeighborhood, ncbiRegionUrl } from '../components/GenomeNeighborhood';
+import { stringNetworkUrl } from '../lib/stringdb';
 import { derive } from '../lib/derive';
 import { positiveSelectionFields } from '../lib/positiveSelection';
 import {
@@ -66,6 +67,7 @@ export function GeneDetail({ dataset, orf }: { dataset: Dataset; orf: string }) 
   }
 
   const d = derive(gene);
+  const accession = normalizeUniprot(gene.uniprot);
   const inCompare = compareStore.has(gene.orf);
   const c = category(gene.category);
   const portalHref = EXTERNAL_LINKS.find((l) => l.id === 'tbportal')?.href(gene);
@@ -356,21 +358,21 @@ export function GeneDetail({ dataset, orf }: { dataset: Dataset; orf: string }) 
       </div>
 
       <div className="section">
-        <SectionTitle aside={<SourceBadge kind="reference" compact />}>Genomic neighbourhood</SectionTitle>
+        <SectionTitle aside={<><SourceLink href={ncbiRegionUrl(gene.start - 8_000, gene.end + 8_000)} title="This region in NCBI's sequence viewer">NCBI RefSeq NC_000962.3</SourceLink><SourceLink href="https://orca2.tamu.edu/U19/">TB Genome Portal</SourceLink><SourceBadge kind="reference" compact /></>}>Genomic neighbourhood</SectionTitle>
         <div className="card card-pad">
           <GenomeNeighborhood gene={gene} dataset={dataset} />
         </div>
       </div>
 
       <div className="section">
-        <SectionTitle aside={<SourceBadge kind="reference" compact />}>KEGG pathways</SectionTitle>
+        <SectionTitle aside={<><SourceLink href={`https://www.kegg.jp/entry/mtu:${encodeURIComponent(gene.orf)}`}>KEGG</SourceLink><SourceBadge kind="reference" compact /></>}>KEGG pathways</SectionTitle>
         <div className="card card-pad">
           <KeggPathways gene={gene} dataset={dataset} />
         </div>
       </div>
 
       <div className="section">
-        <SectionTitle aside={<SourceBadge kind="reference" compact />}>Protein function &amp; structures</SectionTitle>
+        <SectionTitle aside={<>{accession ? <SourceLink href={uniprotRecordUrl(accession)}>UniProtKB</SourceLink> : null}<SourceLink href="https://www.ebi.ac.uk/pdbe/">PDBe</SourceLink><SourceBadge kind="reference" compact /></>}>Protein function &amp; structures</SectionTitle>
         <div className="card card-pad">
           <ProteinPanel gene={gene} />
         </div>
@@ -378,13 +380,13 @@ export function GeneDetail({ dataset, orf }: { dataset: Dataset; orf: string }) 
 
       <div className="section split-2">
         <div>
-          <SectionTitle aside={<SourceBadge kind="reference" compact />}>Predicted 3D structure</SectionTitle>
+          <SectionTitle aside={<>{accession ? <SourceLink href={`https://alphafold.ebi.ac.uk/entry/${encodeURIComponent(accession)}`}>AlphaFold DB</SourceLink> : null}<SourceBadge kind="reference" compact /></>}>Predicted 3D structure</SectionTitle>
           <div className="card card-pad">
             <StructureViewer gene={gene} />
           </div>
         </div>
         <div>
-          <SectionTitle aside={<SourceBadge kind="reference" compact />}>Interaction network</SectionTitle>
+          <SectionTitle aside={<><SourceLink href={stringNetworkUrl(gene.orf)}>STRING</SourceLink><SourceBadge kind="reference" compact /></>}>Interaction network</SectionTitle>
           <div className="card card-pad">
             <StringNetwork gene={gene} dataset={dataset} />
           </div>

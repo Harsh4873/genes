@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Info } from 'lucide-react';
+import { ExternalLink, Info } from 'lucide-react';
 import type { CategoryId, EssentialityCall } from '../lib/types';
 import { category } from '../lib/categories';
 
@@ -89,5 +89,16 @@ export function Provenance({ children }: { children: ReactNode }) {
       <Info size={15} style={{ flex: 'none', marginTop: 1 }} />
       <div>{children}</div>
     </div>
+  );
+}
+
+/** A section's data source as a visible, clickable pill, shown next to its badge in the header. */
+export function SourceLink({ href, children, title }: { href: string; children: ReactNode; title?: string }) {
+  return (
+    <a className="source-link" href={href} target="_blank" rel="noopener noreferrer" title={title}>
+      <span className="source-link-lab">Source</span>
+      {children}
+      <ExternalLink size={11} aria-hidden />
+    </a>
   );
 }
