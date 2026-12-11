@@ -6,6 +6,11 @@ import { href } from '../lib/router';
 import { fmtCoord } from '../lib/format';
 import { geneArrowPath, neighborhood, packLanes } from '../lib/neighborhood';
 
+/** The same window in NCBI's graphical sequence viewer. */
+export function ncbiRegionUrl(start: number, end: number): string {
+  return `https://www.ncbi.nlm.nih.gov/nuccore/NC_000962.3?report=graph&from=${Math.max(1, Math.round(start))}&to=${Math.round(end)}`;
+}
+
 const WINDOWS = [4_000, 8_000, 16_000, 32_000];
 const W = 900;
 const LANE = 22;
@@ -77,6 +82,17 @@ export function GenomeNeighborhood({ gene, dataset }: { gene: Gene; dataset: Dat
       <p className="fm-readout dim">
         <strong>{shown.name}</strong> <span className="mono">{shown.orf}</span> · {fmtCoord(shown.start)}–{fmtCoord(shown.end)} ({shown.strand}) ·{' '}
         {shown.annotation}
+      </p>
+      <p className="panel-note">
+        Coordinates, strands and products from the H37Rv reference annotation (
+        <a href={ncbiRegionUrl(win.start, win.end)} target="_blank" rel="noreferrer noopener">
+          NCBI RefSeq NC_000962.3
+        </a>
+        ), as published by the{' '}
+        <a href="https://orca2.tamu.edu/U19/" target="_blank" rel="noreferrer noopener">
+          TB Genome Portal
+        </a>
+        . Colour is the functional category; click a gene to open it.
       </p>
     </div>
   );
