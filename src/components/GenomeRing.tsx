@@ -166,12 +166,14 @@ export function GenomeRing({ genes }: { genes: Gene[] }) {
           {ticks.map((t) => {
             const [x0, y0] = polar(IN.inner - 3, t.a);
             const [x1, y1] = polar(IN.inner - (t.major ? 11 : 6), t.a);
-            const [tx, ty] = polar(IN.inner - 22, t.a);
+            const [tx, ty] = polar(IN.inner - 15, t.a);
+            const side = Math.sin(t.a);
+            const anchor = side > 0.35 ? 'end' : side < -0.35 ? 'start' : 'middle';
             return (
               <g key={t.a}>
                 <line x1={x0} y1={y0} x2={x1} y2={y1} className={t.major ? 'tick major' : 'tick'} />
                 {t.label ? (
-                  <text x={tx} y={ty} className="tick-label" textAnchor="middle" dominantBaseline="middle">{t.label}</text>
+                  <text x={tx} y={ty} className="tick-label" textAnchor={anchor} dominantBaseline="middle">{t.label}</text>
                 ) : null}
               </g>
             );
