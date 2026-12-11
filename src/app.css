@@ -442,7 +442,7 @@ button.search-row {
 .ring-meta { font-size: 12.5px; color: var(--text-dim); }
 .ring-ann { font-size: 12.5px; color: var(--text-dim); line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .ring-cat { font-size: 12px; color: var(--text-dim); display: inline-flex; align-items: center; gap: 6px; }
-.ring-hint { font-size: 12px; color: var(--text-faint); margin-top: 4px; max-width: 20ch; }
+.ring-hint { font-size: 12px; color: var(--text-faint); margin-top: 4px; max-width: 16ch; }
 .ring-key { margin: 10px 0 0; text-align: center; font-size: 12px; color: var(--text-faint); }
 
 .stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; }

@@ -223,7 +223,7 @@ export function GenomeRing({ genes }: { genes: Gene[] }) {
             <div className="ring-meta">
               {(length / 1e6).toFixed(2)} Mb · {fmtInt(genes.length)} genes
             </div>
-            <div className="ring-hint">Point at the ring to see a gene. Click to open it.</div>
+            <div className="ring-hint">Hover a gene to read it, click to open.</div>
           </>
         )}
       </div>
