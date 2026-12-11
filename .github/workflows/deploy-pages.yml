@@ -36,6 +36,16 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Restore KEGG pathway snapshot
+        uses: actions/cache@v4
+        with:
+          path: public/data/kegg.json
+          key: kegg-${{ github.run_id }}
+          restore-keys: kegg-
+
+      - name: Build KEGG pathway index
+        run: npm run data:kegg -- --soft --max-age-days 7
+
       - name: Run tests
         run: npm test
 

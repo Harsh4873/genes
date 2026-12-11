@@ -12,3 +12,6 @@ AGENTS.md
 private/
 public/data/selection.json
 .selection-passphrase
+
+# Built in CI from KEGG REST (weekly cache)
+public/data/kegg.json

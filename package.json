@@ -11,6 +11,7 @@
     "data:refresh": "node scripts/refresh-dataset.mjs --refresh",
     "data:enrich": "node scripts/enrich-portal.mjs",
     "data:uniprot": "node scripts/refresh-uniprot.mjs",
+    "data:kegg": "node --experimental-strip-types scripts/build-kegg.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
@@ -19,6 +20,7 @@
     "data:selection": "npm run build:selection && npm run encrypt:selection"
   },
   "dependencies": {
+    "3dmol": "^3.0.0",
     "lucide-react": "^0.468.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"

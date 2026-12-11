@@ -14,6 +14,11 @@ import { CategoryTag, Provenance, SectionTitle, SourceBadge, StrandBadge } from 
 import { OmegaPlot, TmhmmPlot } from '../components/Charts';
 import { PortalFigure } from '../components/PortalFigure';
 import { LiteratureSortToggles, PaperList } from '../components/Papers';
+import { KeggPathways } from '../components/KeggPathways';
+import { ProteinPanel } from '../components/ProteinPanel';
+import { StructureViewer } from '../components/StructureViewer';
+import { StringNetwork } from '../components/StringNetwork';
+import { GenomeNeighborhood } from '../components/GenomeNeighborhood';
 import { derive } from '../lib/derive';
 import { positiveSelectionFields } from '../lib/positiveSelection';
 import {
@@ -351,6 +356,42 @@ export function GeneDetail({ dataset, orf }: { dataset: Dataset; orf: string }) 
       </div>
 
       <div className="section">
+        <SectionTitle aside={<SourceBadge kind="reference" compact />}>Genomic neighbourhood</SectionTitle>
+        <div className="card card-pad">
+          <GenomeNeighborhood gene={gene} dataset={dataset} />
+        </div>
+      </div>
+
+      <div className="section">
+        <SectionTitle aside={<SourceBadge kind="reference" compact />}>KEGG pathways</SectionTitle>
+        <div className="card card-pad">
+          <KeggPathways gene={gene} dataset={dataset} />
+        </div>
+      </div>
+
+      <div className="section">
+        <SectionTitle aside={<SourceBadge kind="reference" compact />}>Protein function &amp; structures</SectionTitle>
+        <div className="card card-pad">
+          <ProteinPanel gene={gene} />
+        </div>
+      </div>
+
+      <div className="section split-2">
+        <div>
+          <SectionTitle aside={<SourceBadge kind="reference" compact />}>Predicted 3D structure</SectionTitle>
+          <div className="card card-pad">
+            <StructureViewer gene={gene} />
+          </div>
+        </div>
+        <div>
+          <SectionTitle aside={<SourceBadge kind="reference" compact />}>Interaction network</SectionTitle>
+          <div className="card card-pad">
+            <StringNetwork gene={gene} dataset={dataset} />
+          </div>
+        </div>
+      </div>
+
+      <div className="section">
         <SectionTitle
           aside={
             <a className="btn btn-sm" href={href(`lookup?gene=${encodeURIComponent(gene.orf)}`)}>
@@ -368,7 +409,9 @@ export function GeneDetail({ dataset, orf }: { dataset: Dataset; orf: string }) 
       <div className="section">
         <Provenance>
           This page mirrors the portal fields most useful for annotation lookup: multi-source product names, locus, operon,
-          TMHMM, GenomegaMap omega plots, lineage pN/pS, and protein sequence. Representative demo panels (expression heatmaps,
+          TMHMM, GenomegaMap omega plots, lineage pN/pS, and protein sequence. KEGG pathway maps come from a weekly KEGG REST
+          snapshot; UniProt function and GO terms, AlphaFold models, PDBe structure renders and STRING partners load live in your
+          browser. Representative demo panels (expression heatmaps,
           synthetic essentiality tables) have been removed.
         </Provenance>
       </div>
