@@ -65,7 +65,7 @@ export function GenomeNeighborhood({ gene, dataset }: { gene: Gene; dataset: Dat
                   <path d={geneArrowPath(x1, x2, y, 14, g.strand)} fill={category(g.category).color} />
                   {showLabel ? (
                     <text x={(x1 + x2) / 2} y={y + 3.5} textAnchor="middle" className="nbhd-label">
-                      {g.name.length * 6 > x2 - x1 - 6 ? g.orf.replace(/^Rv/, '') : g.name}
+                      {g.name.length * 6.8 > x2 - x1 - 8 ? g.orf.replace(/^Rv/, '') : g.name}
                     </text>
                   ) : null}
                 </g>
