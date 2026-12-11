@@ -352,8 +352,7 @@ function LockScreen({
         </div>
         <h1 style={{ fontSize: 21 }}>Selection Lab</h1>
         <p className="dim" style={{ fontSize: 14, marginTop: 8 }}>
-          This dataset is unpublished, so it is published encrypted. The passphrase derives the key on this device and
-          decrypts it here; nothing is sent anywhere, and without it the file is just ciphertext.
+          This data isn’t published yet, so it’s encrypted. It unlocks in your browser and the passphrase is never sent anywhere.
         </p>
         <label className="sr-only" htmlFor="selection-passphrase">Passphrase</label>
         <input
@@ -373,8 +372,7 @@ function LockScreen({
           {busy ? <><RefreshCw size={15} className="spin" /> Deriving the key…</> : <><Unlock size={15} /> Unlock</>}
         </button>
         <p className="faint" style={{ fontSize: 12, marginBottom: 0, marginTop: 12 }}>
-          Key derivation is PBKDF2-SHA256 over 600,000 iterations, so unlocking takes a moment. The rest of MtbScope needs
-          no passphrase.
+          Unlocking takes a few seconds. The rest of the site doesn’t need it.
         </p>
       </form>
     </div>
@@ -498,9 +496,8 @@ export function SelectionLab({ dataset }: { dataset: Dataset }) {
             <FlaskConical size={22} style={{ color: 'var(--accent)' }} /> Selection Lab
           </h1>
           <p className="dim" style={{ marginTop: 6, maxWidth: 720 }}>
-            Gene-by-gene comparison of selection pressure in <b>M. tuberculosis</b> isolates from TB patients with and
-            without diabetes: a Bayesian posterior comparison, a count-based pN/pS comparison, and a phylogenetic
-            likelihood-ratio test, over all {fmtInt(selection.count)} annotated genes.
+            Selection pressure in TB isolates from patients with and without diabetes, gene by gene, across all{' '}
+            {fmtInt(selection.count)} genes.
           </p>
         </div>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -821,9 +818,7 @@ export function SelectionLab({ dataset }: { dataset: Dataset }) {
           </div>
         </div>
         <p className="dim" style={{ fontSize: 13.5, marginBottom: 0 }}>
-          A ratio of small counts can be large without being well determined, so the count-based ranking and the
-          Bayesian one agree more closely once genes with little observed variation are set aside. Both correlations are
-          computed in the browser from the values in this dataset.
+          The two rankings agree more once genes with very few alleles are left out, since small counts make noisy ratios.
         </p>
       </div>
 
@@ -980,9 +975,7 @@ function GenePanel({
             </dl>
           ) : (
             <p className="dim" style={{ fontSize: 13.5 }}>
-              Not fitted — <b>{gene.pamlStatus ?? 'no status recorded'}</b>. ω is a ratio of nonsynonymous to synonymous
-              rates, so a cohort with none of one kind has no estimate to give; the Bayesian comparison still covers this
-              gene because its priors carry the estimate where the data do not.
+              Not fitted: <b>{gene.pamlStatus ?? 'no status recorded'}</b>. The Bayesian comparison above still covers this gene.
             </p>
           )}
         </section>

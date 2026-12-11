@@ -133,13 +133,13 @@ export function GeneDetail({ dataset, orf }: { dataset: Dataset; orf: string }) 
           {compare.length ? <a className="btn" href={href('compare')}><Columns3 size={16} /> {compare.length}</a> : null}
           {portalHref ? <a className="btn" href={portalHref} target="_blank" rel="noopener noreferrer">TB Portal <ExternalLink size={14} /></a> : null}
           <button className="btn btn-ghost" type="button" onClick={copyLink} title="Copy link" aria-label={copied ? 'Link copied' : 'Copy link'}>{copied ? <Check size={16} /> : <Link2 size={16} />}</button>
-          {copyError ? <span className="faint" role="alert" style={{ fontSize: 12 }}>Couldn’t copy — copy from the address bar.</span> : null}
+          {copyError ? <span className="faint" role="alert" style={{ fontSize: 12 }}>Couldn’t copy. Use the address bar.</span> : null}
         </div>
       </div>
 
       <div className="source-strip" aria-label="Data source summary">
         <SourceBadge kind="reference" />
-        <span className="dim">Annotations, coordinates, TMHMM, GenomegaMap plots, sequence and pN/pS from the portal snapshot.</span>
+        <span className="dim">From the TB Genome Portal.</span>
       </div>
 
       <div className="divider" />
@@ -198,7 +198,7 @@ export function GeneDetail({ dataset, orf }: { dataset: Dataset; orf: string }) 
                     onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
                   />
                 }
-                caption={<span className="dim">Operon figure from the TB Genome Portal gene page.</span>}
+                caption={<span className="dim">Operon figure from the TB Genome Portal.</span>}
               />
             </div>
           </div>
@@ -279,8 +279,7 @@ export function GeneDetail({ dataset, orf }: { dataset: Dataset; orf: string }) 
               {SELECTION_VISIBLE ? (
                 <p className="dim" style={{ fontSize: 13, margin: '14px 0 0' }}>
                   Open this gene in the{' '}
-                  <a className="accent" href={href(`selection?gene=${gene.orf}`)}>Selection Lab</a> for its cohort comparison
-                  (passphrase required).
+                  <a className="accent" href={href(`selection?gene=${gene.orf}`)}>Selection Lab</a> (needs the passphrase).
                 </p>
               ) : null}
             </div>
@@ -308,7 +307,7 @@ export function GeneDetail({ dataset, orf }: { dataset: Dataset; orf: string }) 
               </p>
             ) : (
               <p className="dim" style={{ margin: 0, fontSize: 13.5 }}>
-                {loading ? 'Loading lineage pN/pS…' : 'pN/pS not in the local enrichment snapshot yet — open the TB Portal gene page.'}
+                {loading ? 'Loading lineage pN/pS…' : 'No pN/pS for this gene yet.'}
               </p>
             )}
           </div>
@@ -410,11 +409,8 @@ export function GeneDetail({ dataset, orf }: { dataset: Dataset; orf: string }) 
 
       <div className="section">
         <Provenance>
-          This page mirrors the portal fields most useful for annotation lookup: multi-source product names, locus, operon,
-          TMHMM, GenomegaMap omega plots, lineage pN/pS, and protein sequence. KEGG pathway maps come from a weekly KEGG REST
-          snapshot; UniProt function and GO terms, AlphaFold models, PDBe structure renders and STRING partners load live in your
-          browser. Representative demo panels (expression heatmaps,
-          synthetic essentiality tables) have been removed.
+          Gene data comes from the TB Genome Portal. KEGG maps are refreshed weekly. UniProt, AlphaFold, PDBe and STRING load
+          live when you open the page.
         </Provenance>
       </div>
     </div>

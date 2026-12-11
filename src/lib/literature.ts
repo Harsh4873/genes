@@ -850,7 +850,7 @@ export async function literatureSearch(
       backends: backendsFor(result.papers, false),
       sources,
       fetchedAt,
-      notice: 'Europe PMC isn’t answering right now, so this list is ranked by a live PubMed search. Citation counts show only where OpenAlex has the paper.',
+      notice: 'Europe PMC is down right now, so this list comes from PubMed. Citation counts only show where OpenAlex has the paper.',
     };
   }
   if (!(uniprot.length + alex.length)) throw epmcResult.error;
@@ -861,7 +861,7 @@ export async function literatureSearch(
     count: fallback.papers.length,
     sources,
     fetchedAt,
-    notice: 'Europe PMC and PubMed aren’t answering right now, so this list comes from live UniProt and OpenAlex results only.',
+    notice: 'Europe PMC and PubMed are down right now, so this list comes from UniProt and OpenAlex only.',
   };
 }
 
@@ -922,7 +922,7 @@ export async function literatureSets(
     ...set,
     backends: backendsFor(set.papers, live),
     fetchedAt,
-    notice: live ? undefined : 'Europe PMC isn’t answering right now, so this list is ranked by a live PubMed search.',
+    notice: live ? undefined : 'Europe PMC is down right now, so this list comes from PubMed.',
   });
   return {
     single: null,

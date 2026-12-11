@@ -104,7 +104,7 @@ export function GeneSearch({ genes, variant = 'nav', placeholder, autoFocus, onP
           ref={inputRef}
           value={query}
           autoFocus={autoFocus}
-          placeholder={placeholder ?? 'Search genes — Rv number, symbol, or function…'}
+          placeholder={placeholder ?? 'Search by Rv number, name or function'}
           onChange={(e) => {
             setQuery(e.target.value);
             setOpen(Boolean(e.target.value.trim()));

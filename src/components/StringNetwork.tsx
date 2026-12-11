@@ -116,7 +116,7 @@ export function StringNetwork({ gene, dataset }: { gene: Gene; dataset: Dataset 
           ))}
         </ol>
       </div>
-      <p className="panel-note">STRING combined scores (0–1) for M. tuberculosis H37Rv. Node colour is the functional category; click a node to open that gene.</p>
+      <p className="panel-note">Scores run 0 to 1. Click a node to open that gene.</p>
     </div>
   );
 }

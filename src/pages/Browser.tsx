@@ -119,7 +119,7 @@ export function Browser({ dataset }: { dataset: Dataset }) {
         Showing <b className="tabnum">{filtered.length ? page * PAGE + 1 : 0}–{Math.min((page + 1) * PAGE, filtered.length)}</b> of <b className="tabnum">{fmtInt(filtered.length)}</b> genes
         {parsedQuery.extraTerms ? (
           <span className="dim" style={{ marginLeft: 8 }}>
-            “{parsedQuery.extraTerms}” is not a catalog field —{' '}
+            “{parsedQuery.extraTerms}” isn’t a gene field.{' '}
             <a href={href(`lookup?term=${encodeURIComponent(parsedQuery.extraTerms)}`)}>search papers in GeneLookup</a>
           </span>
         ) : null}
