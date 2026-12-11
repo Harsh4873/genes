@@ -413,8 +413,37 @@ button.search-row {
 .hero p.lede { color: var(--text-dim); font-size: 17px; max-width: 62ch; margin: 16px 0 24px; line-height: 1.55; }
 .hero .hero-search { max-width: 620px; }
 .home-source-strip { margin-top: 16px; }
-.dna-strip { position: absolute; right: -20px; top: 0; bottom: 0; width: 260px; opacity: 0.5; pointer-events: none; }
-@media (max-width: 720px) { .dna-strip { display: none; } }
+.hero-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 460px); gap: 28px; align-items: center; padding: 40px 36px; }
+.hero-kicker { font-size: 12.5px; font-weight: 650; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-strong); margin-bottom: 10px; }
+.hero-split h1 { max-width: 13ch; }
+.hero-split p.lede { margin: 14px 0 22px; max-width: 46ch; }
+@media (max-width: 960px) { .hero-split { grid-template-columns: 1fr; } .genome-ring { max-width: 440px; margin: 0 auto; width: 100%; } }
+
+/* Genome ring on the home page */
+.genome-ring { min-width: 0; }
+.ring-stage { position: relative; aspect-ratio: 1; }
+.ring-stage svg { display: block; width: 100%; height: 100%; overflow: visible; touch-action: manipulation; }
+.ring-track { fill: none; stroke: var(--border); opacity: 0.55; }
+.ring-genes { animation: ring-in 1.1s cubic-bezier(.2,.7,.2,1) both; transform-origin: 50% 50%; transform-box: view-box; }
+@keyframes ring-in { from { opacity: 0; transform: rotate(-24deg) scale(0.94); } to { opacity: 1; transform: none; } }
+.ring-genes path { transition: opacity 0.15s; }
+.ring-stage:hover .ring-genes path { opacity: 0.8; }
+.ring-hover { fill: none; stroke: var(--text); stroke-width: 2; }
+.tick { stroke: var(--text-faint); stroke-width: 1; }
+.tick.major { stroke: var(--text-dim); stroke-width: 1.4; }
+.tick-label { fill: var(--text-faint); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.landmark-line { stroke: var(--text-faint); stroke-width: 1; }
+.landmark-dot { fill: var(--accent); }
+.landmark-label { fill: var(--text); font-size: 13px; font-weight: 650; font-style: italic; }
+.ring-landmarks a:hover .landmark-label, .ring-landmarks a:focus-visible .landmark-label { fill: var(--accent-strong); text-decoration: underline; }
+.ring-landmarks a:focus-visible { outline: none; }
+.ring-center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 44%; text-align: center; pointer-events: none; display: grid; gap: 4px; justify-items: center; }
+.ring-name { font-size: clamp(20px, 3vw, 28px); font-weight: 750; letter-spacing: -0.02em; line-height: 1.1; }
+.ring-meta { font-size: 12.5px; color: var(--text-dim); }
+.ring-ann { font-size: 12.5px; color: var(--text-dim); line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ring-cat { font-size: 12px; color: var(--text-dim); display: inline-flex; align-items: center; gap: 6px; }
+.ring-hint { font-size: 12px; color: var(--text-faint); margin-top: 4px; max-width: 20ch; }
+.ring-key { margin: 10px 0 0; text-align: center; font-size: 12px; color: var(--text-faint); }
 
 .stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; }
 .stat { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; box-shadow: var(--shadow); }
@@ -716,6 +745,7 @@ button.search-row {
 @media (max-width: 760px) {
   .container { padding-left: 14px; padding-right: 14px; }
   .hero { border-radius: var(--radius-sm); padding: 28px 18px; }
+  .hero-split { padding: 26px 16px; }
   .source-strip { align-items: flex-start; }
   .gene-table-wrap { display: none; }
   .gene-card-list { display: block; }
