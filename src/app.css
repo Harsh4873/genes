@@ -437,7 +437,7 @@ button.search-row {
 .landmark-label { fill: var(--text); font-size: 13px; font-weight: 650; font-style: italic; }
 .ring-landmarks a:hover .landmark-label, .ring-landmarks a:focus-visible .landmark-label { fill: var(--accent-strong); text-decoration: underline; }
 .ring-landmarks a:focus-visible { outline: none; }
-.ring-center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 44%; text-align: center; pointer-events: none; display: grid; gap: 4px; justify-items: center; }
+.ring-center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 36%; text-align: center; pointer-events: none; display: grid; gap: 4px; justify-items: center; }
 .ring-name { font-size: clamp(20px, 3vw, 28px); font-weight: 750; letter-spacing: -0.02em; line-height: 1.1; }
 .ring-meta { font-size: 12.5px; color: var(--text-dim); }
 .ring-ann { font-size: 12.5px; color: var(--text-dim); line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
