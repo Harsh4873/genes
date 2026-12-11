@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cut">
+<title>MtbScope · Documentation</title>
+<meta name="description" content="Look up any Mycobacterium tuberculosis H37Rv gene, see its annotations, protein, pathways, structure and partners, read the papers on it, and compare genes side by side.">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="index,follow">
+<style>
+/* harsh.bet docs kit v1. One self-contained page per app; edit --accent per app. */
+:root{
+  --accent:#0f766e;--accent-ink:var(--accent);
+  --bg:#f7f7f5;--panel:#ffffff;--panel-2:#f1f1ee;--ink:#17181b;--ink-2:#4a4d55;--ink-3:#7a7e88;
+  --line:#e3e3df;--code:#f3f2ee;--shadow:0 1px 2px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.05);
+  --soft:color-mix(in oklab,var(--accent) 12%,transparent);
+  --soft-2:color-mix(in oklab,var(--accent) 22%,transparent);
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --r:14px;
+}
+@media (prefers-color-scheme:dark){:root{--accent-ink:color-mix(in oklab,var(--accent) 50%,#fff);
+  --bg:#0e0f12;--panel:#16181d;--panel-2:#1c1f25;--ink:#eceef2;--ink-2:#b7bcc6;--ink-3:#868c98;
+  --line:#272b33;--code:#1b1e24;--shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25);
+}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--sans);overflow-x:hidden}
+a{color:var(--accent-ink);text-underline-offset:2px}
+a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+.skip{position:absolute;left:-999px}.skip:focus{left:12px;top:12px;z-index:9;background:var(--panel);padding:8px 12px}
+
+/* top bar */
+.bar{position:sticky;top:0;z-index:5;backdrop-filter:saturate(1.4) blur(10px);-webkit-backdrop-filter:saturate(1.4) blur(10px);
+  background:color-mix(in oklab,var(--bg) 82%,transparent);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
+.bar-in{max-width:1180px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:10px 20px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:650;color:var(--ink);text-decoration:none;min-width:0}
+.dot{width:22px;height:22px;border-radius:7px;background:var(--accent);box-shadow:inset 0 0 0 1px rgba(255,255,255,.25);flex:none}
+.brand small{color:var(--ink-3);font-weight:500}
+.bar .sp{flex:1}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;border:1px solid var(--line);
+  background:var(--panel);color:var(--ink);text-decoration:none;font-size:14px;font-weight:550;white-space:nowrap}
+.btn:hover{border-color:var(--accent-ink)}
+.btn.primary{background:var(--accent);border-color:var(--accent-ink);color:#fff}
+
+/* hero */
+.hero{max-width:1180px;margin:0 auto;padding:44px 20px 8px}
+.eyebrow{display:inline-flex;gap:8px;align-items:center;font:600 12px/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;
+  color:var(--accent-ink);background:var(--soft);padding:7px 10px;border-radius:999px}
+.hero h1{font-size:clamp(32px,6vw,54px);line-height:1.05;letter-spacing:-.02em;margin:16px 0 10px}
+.hero p.lede{font-size:clamp(17px,2.2vw,20px);color:var(--ink-2);max-width:760px;margin:0}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.chip{font-size:13px;padding:5px 10px;border-radius:999px;background:var(--panel);border:1px solid var(--line);color:var(--ink-2)}
+
+/* layout */
+.wrap{max-width:1180px;margin:0 auto;padding:24px 20px 80px;display:grid;grid-template-columns:220px minmax(0,1fr);gap:48px}
+nav.toc{position:sticky;top:76px;align-self:start;max-height:calc(100vh - 96px);overflow:auto;font-size:14px}
+nav.toc b{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--ink-3);margin-bottom:8px}
+nav.toc a{display:block;padding:6px 10px;border-left:2px solid var(--line);color:var(--ink-2);text-decoration:none}
+nav.toc a.on{color:var(--ink);border-left-color:var(--accent-ink);background:var(--soft);border-radius:0 8px 8px 0}
+nav.toc details summary{display:none}
+main{min-width:0}
+section{scroll-margin-top:80px;padding-top:8px;margin-bottom:56px}
+h2{font-size:clamp(24px,3.2vw,30px);letter-spacing:-.01em;margin:0 0 6px;display:flex;align-items:center;gap:10px}
+h2 .n{font:600 13px/1 var(--mono);color:var(--accent-ink);background:var(--soft);padding:6px 8px;border-radius:8px}
+h3{font-size:19px;margin:28px 0 8px}
+h4{font-size:15px;margin:18px 0 6px;color:var(--ink-2);text-transform:uppercase;letter-spacing:.06em}
+.sub{color:var(--ink-2);margin:0 0 18px}
+p,li{color:var(--ink)}
+ul,ol{padding-left:22px}
+li+li{margin-top:4px}
+hr{border:0;border-top:1px solid var(--line);margin:28px 0}
+
+/* cards */
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));margin:18px 0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px 16px 14px;box-shadow:var(--shadow)}
+.card h4{margin:0 0 6px;text-transform:none;letter-spacing:0;font-size:16px;color:var(--ink)}
+.card p{margin:0;color:var(--ink-2);font-size:15px}
+.card .ico{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--soft);color:var(--accent-ink);margin-bottom:10px;font-size:18px}
+.stat{font:700 clamp(24px,3vw,30px)/1.1 var(--sans);letter-spacing:-.02em}
+.stat+small{color:var(--ink-3);font-size:13px}
+
+/* flow diagram */
+.flow{display:flex;align-items:stretch;gap:0;margin:20px 0;overflow-x:auto;padding-bottom:4px}
+.flow .step{flex:1 1 0;min-width:150px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px;position:relative}
+.flow .step b{display:block;font-size:15px}
+.flow .step span{display:block;color:var(--ink-2);font-size:13.5px;margin-top:4px}
+.flow .step .k{font:600 11px/1 var(--mono);color:var(--accent-ink);text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px;display:block}
+.flow .arrow{flex:0 0 28px;display:grid;place-items:center;color:var(--ink-3)}
+.flow .arrow::before{content:"→";font-size:20px}
+@media (max-width:760px){.flow{flex-direction:column}.flow .arrow{flex-basis:26px}.flow .arrow::before{content:"↓"}}
+
+/* callouts */
+.note{border:1px solid var(--soft-2);background:var(--soft);border-radius:var(--r);padding:14px 16px;margin:18px 0}
+.note.warn{border-color:color-mix(in oklab,#d97706 40%,transparent);background:color-mix(in oklab,#d97706 10%,transparent)}
+.note b:first-child{display:block;margin-bottom:2px}
+.note p{margin:4px 0 0}
+
+/* math */
+.eq{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:10px;padding:14px 16px;margin:14px 0;overflow-x:auto}
+.eq math{font-size:1.15em}
+.eq .cap{display:block;font-size:13px;color:var(--ink-3);margin-top:8px}
+math{font-family:"STIX Two Math","Cambria Math","Latin Modern Math",serif}
+
+/* tables */
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);margin:16px 0;background:var(--panel)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-3);background:var(--panel-2)}
+tr:last-child td{border-bottom:0}
+td code,li code,p code{font:13.5px var(--mono);background:var(--code);padding:1px 5px;border-radius:5px;word-break:break-word}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px;overflow-x:auto;font:13px/1.55 var(--mono)}
+
+/* key-value + tags */
+dl.kv{display:grid;grid-template-columns:max-content 1fr;gap:6px 18px;margin:14px 0}
+dl.kv dt{font-weight:600}
+dl.kv dd{margin:0;color:var(--ink-2)}
+@media (max-width:560px){dl.kv{grid-template-columns:1fr}dl.kv dd{margin-bottom:8px}}
+.tag{display:inline-block;font:600 12px/1 var(--sans);padding:5px 8px;border-radius:6px;background:var(--panel-2);border:1px solid var(--line);color:var(--ink-2);margin:2px 4px 2px 0}
+.tag.a{background:var(--soft);border-color:var(--soft-2);color:var(--accent-ink)}
+
+/* numbered steps */
+ol.steps{list-style:none;padding:0;counter-reset:s;margin:16px 0}
+ol.steps>li{counter-increment:s;position:relative;padding:2px 0 14px 44px;margin:0}
+ol.steps>li::before{content:counter(s);position:absolute;left:0;top:0;width:28px;height:28px;border-radius:50%;background:var(--soft);color:var(--accent-ink);font:700 13px/28px var(--sans);text-align:center}
+ol.steps>li::after{content:"";position:absolute;left:13.5px;top:32px;bottom:2px;width:1px;background:var(--line)}
+ol.steps>li:last-child::after{display:none}
+
+/* faq */
+details.faq{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:10px 0}
+details.faq summary{cursor:pointer;font-weight:600;list-style:none}
+details.faq summary::-webkit-details-marker{display:none}
+details.faq summary::after{content:"+";float:right;color:var(--ink-3)}
+details.faq[open] summary::after{content:"–"}
+figure{margin:18px 0}
+figure svg{max-width:100%;height:auto;display:block}
+figcaption{font-size:13px;color:var(--ink-3);margin-top:6px}
+
+footer{border-top:1px solid var(--line);color:var(--ink-3);font-size:14px}
+footer .in{max-width:1180px;margin:0 auto;padding:24px 20px calc(32px + env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center}
+
+/* phone */
+@media (max-width:900px){
+  .wrap{grid-template-columns:1fr;gap:12px;padding-top:12px}
+  nav.toc{position:static;max-height:none}
+  nav.toc details{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+  nav.toc details summary{display:block;cursor:pointer;font-weight:600}
+  nav.toc b{display:none}
+  nav.toc details[open] summary{margin-bottom:8px}
+  .hero{padding-top:28px}
+  .brand small{display:none}
+}
+@media print{.bar,nav.toc{display:none}.wrap{display:block}body{background:#fff}}
+</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><div class="bar-in">
+  <a class="brand" href="../"><span class="dot" aria-hidden="true"></span>MtbScope <small>Documentation</small></a>
+  <span class="sp"></span>
+  <a class="btn primary" href="../">Open MtbScope</a>
+</div></header>
+
+<div class="hero">
+  <span class="eyebrow">Documentation</span>
+  <h1>MtbScope</h1>
+  <p class="lede">Look up any Mycobacterium tuberculosis H37Rv gene, see its annotations, protein, pathways, structure and partners, read the papers on it, and compare genes side by side.</p>
+  <div class="meta"><span class="chip">harsh.bet/genes</span><span class="chip">Updated December 11, 2026</span></div>
+</div>
+
+<div class="wrap">
+  <nav class="toc" aria-label="On this page"><details open><summary>Contents</summary><b>On this page</b>
+    <!-- TOC links are filled in by the script below from the section headings -->
+  </details></nav>
+  <main id="content">
+    <section id="overview">
+      <h2>Overview</h2>
+      <p class="sub">A fast, comparison-first browser for the 4,018 protein-coding genes of the <i>Mycobacterium tuberculosis</i> H37Rv reference genome.</p>
+      <p>MtbScope puts the gene catalog, each gene's annotations and public analyses, its protein, pathways, predicted structure, interaction partners and published papers on one page per gene. It is a static site: there is no backend, no account and no tracking. The catalog and the per-gene annotations ship with the site; protein, structure, network and literature data load live from public databases when you open a gene.</p>
+      <div class="grid">
+        <div class="card"><div class="stat">4,018</div><small>protein-coding genes in the catalog</small></div>
+        <div class="card"><div class="stat">4.41 Mb</div><small>H37Rv chromosome (4,411,532 bp)</small></div>
+        <div class="card"><div class="stat">11</div><small>functional classes, colour-coded everywhere</small></div>
+        <div class="card"><div class="stat">8</div><small>genes side by side in Compare</small></div>
+      </div>
+      <div class="grid">
+        <div class="card"><div class="ico">◎</div><h4>Overview</h4><p>Search box, a clickable genome ring of every gene by strand and class, genome stats and a functional-class donut.</p></div>
+        <div class="card"><div class="ico">▤</div><h4>Browse</h4><p>Every gene in a sortable table, filtered by class, strand and text, 50 per page. Filters live in the URL.</p></div>
+        <div class="card"><div class="ico">◈</div><h4>Gene pages</h4><p>Annotations, locus, operon, TMHMM, positive selection, pN/pS, sequence, neighbourhood, KEGG, UniProt, AlphaFold, STRING and papers.</p></div>
+        <div class="card"><div class="ico">❡</div><h4>GeneLookup</h4><p>Pick genes and keywords, search four literature services at once, and rank the genome on public signals.</p></div>
+        <div class="card"><div class="ico">▥</div><h4>Compare</h4><p>Pin up to eight genes into aligned columns. The link keeps your picks, so a comparison can be shared.</p></div>
+      </div>
+    </section>
+
+    <section id="use">
+      <h2>How to use it</h2>
+      <p class="sub">The usual path: find a gene, read its page, then compare or search its literature.</p>
+      <div class="flow">
+        <div class="step"><span class="k">Find</span><b>Search or browse</b><span>Type an Rv id, symbol, UniProt accession or product word, or click a slice of the genome ring.</span></div>
+        <div class="arrow" aria-hidden="true"></div>
+        <div class="step"><span class="k">Read</span><b>Gene page</b><span>Portal annotations load from the bundled snapshot; live panels fill in as each service answers.</span></div>
+        <div class="arrow" aria-hidden="true"></div>
+        <div class="step"><span class="k">Dig</span><b>GeneLookup</b><span>Search papers for one or more genes plus keywords; export BibTeX or RIS.</span></div>
+        <div class="arrow" aria-hidden="true"></div>
+        <div class="step"><span class="k">Line up</span><b>Compare</b><span>Add genes from any page and read them in aligned rows.</span></div>
+      </div>
+      <h3>Search</h3>
+      <p>The search box in the top bar ranks matches on every keystroke. An exact Rv id, gene symbol or UniProt accession scores highest, then prefix matches on those identifiers, then substring matches, then matches inside the product description (word-start hits above mid-word hits). With several words, every word has to hit and the scores are averaged. A word that matches no gene at all (for example <code>Rv0001 rifampin</code>) is set aside for literature instead of emptying the results.</p>
+      <h3>Keyboard and phone</h3>
+      <dl class="kv">
+        <dt><code>/</code></dt><dd>Focus the gene search from anywhere (when you are not already typing).</dd>
+        <dt><code>↑</code> <code>↓</code> <code>Home</code> <code>End</code></dt><dd>Move through search suggestions.</dd>
+        <dt><code>Enter</code> / <code>Esc</code></dt><dd>Open the highlighted gene / close the list.</dd>
+        <dt>Phone</dt><dd>The navigation folds into a menu button. Wide panels (neighbourhood track, KEGG maps, Compare) scroll sideways. Theme cycles light → dark → system from the top-bar button.</dd>
+      </dl>
+      <p>Every view is a hash route, so any page, filter or comparison can be bookmarked: <code>#/browse?cat=lipid</code>, <code>#/gene/Rv1908c</code>, <code>#/lookup?genes=Rv0001,Rv1908c&amp;term=rifampin</code>, <code>#/compare?genes=…</code>.</p>
+    </section>
+
+    <section id="gene-page">
+      <h2>The gene page</h2>
+      <p class="sub">Each panel says where its data comes from. Here is every panel, its source, and when the data is fetched.</p>
+      <div class="tbl"><table>
+        <thead><tr><th>Panel</th><th>What it shows</th><th>Source</th><th>Fetched</th></tr></thead>
+        <tbody>
+          <tr><td>Current annotations</td><td>Product names from five annotation databases (TBDB, RefSeq, PATRIC, TubercuList, NCBI) plus a link to community annotations</td><td>TB Genome Portal gene page</td><td>Weekly snapshot, bundled</td></tr>
+          <tr><td>Locus</td><td>Coordinates, strand, length in bp and aa, symbol, UniProt accession</td><td>H37Rv protein table</td><td>Bundled catalog</td></tr>
+          <tr><td>Operon</td><td>Operon context figure</td><td>Portal image</td><td>Browser, image hot-linked</td></tr>
+          <tr><td>TMHMM</td><td>Transmembrane-helix posterior plot</td><td>Portal image</td><td>Browser, image hot-linked</td></tr>
+          <tr><td>Positive selection</td><td>GenomegaMap dN/dS (ω) across 10,626 genomes: a yes/no call, the ω peak and its 95% lower bound, the ω plot, a variants list</td><td>Portal summary + GenomegaMap output images</td><td>Summary bundled; plot in browser</td></tr>
+          <tr><td>pN/pS</td><td>Overall and lineage L1–L4 pN/pS</td><td>Portal gene page</td><td>Weekly snapshot, bundled</td></tr>
+          <tr><td>Amino-acid sequence</td><td>Protein sequence, 60 residues per line</td><td>Portal gene page</td><td>Weekly snapshot, bundled</td></tr>
+          <tr><td>External resources</td><td>Mycobrowser, TB Genome Portal, KEGG, UniProt, STRING, AlphaFold DB, NCBI Gene</td><td>Built links</td><td>No fetch</td></tr>
+          <tr><td>Genomic neighbourhood</td><td>Genes around this one, drawn as strand arrows</td><td>Bundled catalog</td><td>No network</td></tr>
+          <tr><td>KEGG pathways</td><td>KO and EC ids, pathway list, the pathway map with this gene's boxes highlighted</td><td>KEGG REST + KGML</td><td>Built at deploy; map image in browser</td></tr>
+          <tr><td>Protein function &amp; structures</td><td>Function text, catalysis, cofactors, location, GO terms, feature tracks, Pfam/InterPro, PDB entries</td><td>UniProtKB REST, PDBe images</td><td>Live in browser</td></tr>
+          <tr><td>Predicted 3D structure</td><td>Interactive AlphaFold model coloured by confidence, PAE image</td><td>AlphaFold DB API</td><td>Live in browser</td></tr>
+          <tr><td>Interaction network</td><td>Top 10 or 20 partners and the edges between them</td><td>STRING API</td><td>Live in browser</td></tr>
+          <tr><td>Literature</td><td>Papers for this gene, sortable by citations, date or relevance</td><td>Europe PMC, PubMed, UniProt, OpenAlex</td><td>Live in browser</td></tr>
+        </tbody>
+      </table></div>
+      <p>Previous / next buttons step to the neighbouring gene in genome order. <b>Add to compare</b> pins the gene, and the link button copies the gene's address.</p>
+
+      <h3>Genomic neighbourhood</h3>
+      <p>The track is drawn from the bundled catalog, so it needs no network. It shows every gene that overlaps a window centred on the selected gene. Zoom steps through half-widths of 4, 8, 16 and 32 kb (the window always covers the whole gene plus 500 bp). Plus-strand genes sit above the axis and minus-strand genes below. Overlapping genes on one strand are packed greedily into extra lanes: each gene takes the first lane whose last gene ends before it starts. Hovering shows a gene's details and clicking opens it. <b>Open in NCBI</b> shows the same window on RefSeq <code>NC_000962.3</code>.</p>
+
+      <h3>KEGG pathways</h3>
+      <p>The pathway index is built during deployment, not in your browser (see <a href="#sources">Data sources</a>). For a gene it lists KEGG Orthology ids, EC numbers and pathways. Maps where the gene is drawn come first, then maps that link the gene without drawing it, then the large global overview maps (011xx, 012xx), which are too big to draw and only link out to KEGG. On a drawn map, every H37Rv gene box is clickable and the selected gene is highlighted; box positions come from the KGML coordinates scaled to the map image.</p>
+
+      <h3>Protein panel (UniProt)</h3>
+      <p>The UniProtKB entry is fetched once per accession and cached for the session. The panel shows the recommended name, reviewed (Swiss-Prot) or unreviewed (TrEMBL) status, annotation score, EC numbers, function text with the evidence tails stripped, catalytic activity, cofactors and subcellular location. GO terms are grouped into function, process and component, with experimentally supported terms (evidence codes EXP, IDA, IPI, IMP, IGI, IEP and the high-throughput HTP, HDA, HMP, HGI, HEP) listed first. Sequence features are drawn on four tracks: domains and regions, sites, topology, and secondary structure. Deposited PDB structures are sorted by resolution, best first, with PDBe thumbnails.</p>
+
+      <h3>3D structure (AlphaFold DB)</h3>
+      <p>The app asks AlphaFold DB for the prediction that matches the gene's UniProt accession (preferring the full-length <code>-F1</code> model), downloads the PDB file and renders it with 3Dmol.js, which is loaded only when this panel is needed. Colour by confidence (pLDDT bands as AlphaFold colours them) or by chain position N → C, spin, reset the view, or go full screen. The mean pLDDT, the share of residues in each band and the predicted aligned error image are shown when the API provides them. If WebGL is not available the panel says so and keeps the links.</p>
+      <div class="tbl"><table>
+        <thead><tr><th>pLDDT band</th><th>Meaning</th></tr></thead>
+        <tbody>
+          <tr><td><span class="tag" style="background:#0053d6;color:#fff;border-color:#0053d6">&gt; 90</span></td><td>Very high confidence</td></tr>
+          <tr><td><span class="tag" style="background:#65cbf3;color:#06283d;border-color:#65cbf3">70 – 90</span></td><td>Confident</td></tr>
+          <tr><td><span class="tag" style="background:#ffdb13;color:#3b3000;border-color:#ffdb13">50 – 70</span></td><td>Low</td></tr>
+          <tr><td><span class="tag" style="background:#ff7d45;color:#3b1200;border-color:#ff7d45">&lt; 50</span></td><td>Very low</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>Interaction network (STRING)</h3>
+      <p>Partners come from STRING's <code>interaction_partners</code> call for taxon 83332 (H37Rv), top 10 or top 20. A second <code>network</code> call fetches the edges among all those proteins; if it fails, the panel still draws the spokes from the gene to each partner. The gene sits in the middle and partners go round a circle, strongest first from 12 o'clock. Edge width and opacity scale with the combined score. Each partner lists the evidence channels scoring at least 0.15: experiments, databases, text mining, co-expression, neighbourhood, gene fusion, co-occurrence.</p>
+
+      <div class="note"><b>When a portal image is missing</b><p>Operon, TMHMM and ω plots are the portal's own image files. If the TMHMM or ω image fails to load, the page draws a clearly labelled local sketch in its place. Those sketches come from a deterministic generator and are illustrations, not measurements; nothing ranked or scored reads from them.</p></div>
+    </section>
+
+    <section id="lookup">
+      <h2>GeneLookup and literature</h2>
+      <p class="sub">Two fields, four literature services searched live from your browser, merged into one list.</p>
+      <p>The <b>Genes</b> field is a typeahead over the catalog; picked genes become removable chips, up to 12. <b>Keywords</b> is free text. A search runs only from the committed URL: when the page loads with a query, when you click Search literature, press Enter in the keyword field, or change the sort. Typing alone never fetches.</p>
+      <div class="flow">
+        <div class="step"><span class="k">Ranked list</span><b>Europe PMC</b><span>Its order and its hit count are what you see. Title/abstract first, full text if that finds nothing.</span></div>
+        <div class="arrow" aria-hidden="true"></div>
+        <div class="step"><span class="k">In parallel</span><b>PubMed</b><span>E-utilities esearch + efetch with the same query. Merged in; takes over the ranking if Europe PMC is down.</span></div>
+        <div class="arrow" aria-hidden="true"></div>
+        <div class="step"><span class="k">Per accession</span><b>UniProt</b><span>Curated citations, three accessions at a time. Merged without changing the order.</span></div>
+        <div class="arrow" aria-hidden="true"></div>
+        <div class="step"><span class="k">One request</span><b>OpenAlex</b><span>Works search; kept only if the title/abstract names a gene and every keyword. Appended.</span></div>
+      </div>
+      <h3>How the query is built</h3>
+      <p>Each gene is the OR of its Rv id, symbol and UniProt accession. Several genes are OR'd together. Keyword tokens are AND'd on, and <code>(tuberculosis OR mycobacterium)</code> is always required so a locus tag that clashes with another organism's gene name doesn't pull in unrelated papers.</p>
+      <pre>(TITLE_ABS:"Rv1908c" OR TITLE_ABS:"katG" OR TITLE_ABS:"&lt;accession&gt;")
+  AND (tuberculosis OR mycobacterium)
+  AND TITLE_ABS:"isoniazid"</pre>
+      <p>Keywords split on whitespace only. Commas are not separators and quotes are not grouping: <code>rifampin essential</code> is two tokens. PubMed gets the same query with <code>[tiab]</code> tags, widened to all fields when the scoped search finds nothing. PubMed calls are spaced 360 ms apart to stay under NCBI's anonymous limit of three per second; only a tool name is sent, no API key or email.</p>
+      <h3>Merging and failures</h3>
+      <ul>
+        <li>Duplicates are matched by PMID, then DOI, then PMCID, then title. A duplicate fills in any missing fields (abstract, citation count, links) on the paper already in the list.</li>
+        <li>With keywords, a UniProt citation is kept only if every keyword is in its title.</li>
+        <li>If Europe PMC fails, PubMed becomes the ranked list and a notice says so. If both fail, the list is UniProt and OpenAlex only, with a notice. One failed UniProt accession or a failed OpenAlex call (including rate limits) is ignored.</li>
+        <li>Source chips show which services answered.</li>
+      </ul>
+      <h3>Sorting and sets</h3>
+      <p>Genes alone sort by citations; any keywords switch the default to relevance. Sort can be citations, date or relevance. With both genes and keywords, three sets stay available as tabs: combined, genes only and keywords only. The list can be filtered by publication year (a small histogram), open access, reviews, no preprints and has-abstract, and narrowed by clicking a keyword chip. Matching gene names and keywords are highlighted. The shown papers export as <b>BibTeX</b> or <b>RIS</b>. Links out open the same search on PubMed, PMC and Europe PMC, plus UniProt, Mycobrowser and the portal for a single gene.</p>
+    </section>
+
+    <section id="ranking">
+      <h2>GenePrioritize: ranking the genome</h2>
+      <p class="sub">Below the literature, GeneLookup ranks every gene by how much it may be worth a closer look, using public signals only.</p>
+      <p>Each signal is scaled to 0–1. A gene's score is the weighted mean over the signals that actually have data <i>for that gene</i>, times 100. A missing measurement is left out of both the top and the bottom of the fraction instead of counting as zero, so an unmeasured gene isn't pushed below a well-studied one. Each row shows which signals fed it and which were absent.</p>
+      <div class="eq">
+        <math display="block"><mrow><mi>score</mi><mo>=</mo><mn>100</mn><mo>×</mo><mfrac><mrow><munder><mo>∑</mo><mrow><mi>i</mi><mo>∈</mo><mi>A</mi></mrow></munder><msub><mi>w</mi><mi>i</mi></msub><msub><mi>v</mi><mi>i</mi></msub></mrow><mrow><munder><mo>∑</mo><mrow><mi>i</mi><mo>∈</mo><mi>A</mi></mrow></munder><msub><mi>w</mi><mi>i</mi></msub></mrow></mfrac></mrow></math>
+        <span class="cap">A = the signals with data for this gene; v<sub>i</sub> ∈ [0,1]; w<sub>i</sub> = fixed weight. <code>src/lib/prioritize.ts</code></span>
+      </div>
+      <p>Unbounded quantities are squashed with a saturating curve whose midpoint <i>m</i> maps to 0.5:</p>
+      <div class="eq">
+        <math display="block"><mrow><mi>sat</mi><mo>(</mo><mi>x</mi><mo>,</mo><mi>m</mi><mo>)</mo><mo>=</mo><mfrac><mi>x</mi><mrow><mi>x</mi><mo>+</mo><mi>m</mi></mrow></mfrac><mspace width="1em"></mspace><mtext>for </mtext><mi>x</mi><mo>&gt;</mo><mn>0</mn><mo>,</mo><mspace width="0.5em"></mspace><mtext>else </mtext><mn>0</mn></mrow></math>
+      </div>
+      <figure>
+        <svg viewBox="0 0 430 200" role="img" aria-label="Saturation curve x over x plus m: 0 at 0, 0.5 at m, approaching 1">
+          <line x1="40" y1="165" x2="410" y2="165" stroke="currentColor" opacity=".35"/>
+          <line x1="40" y1="15" x2="40" y2="165" stroke="currentColor" opacity=".35"/>
+          <line x1="40" y1="15" x2="410" y2="15" stroke="currentColor" opacity=".18" stroke-dasharray="4 4"/>
+          <line x1="40" y1="90" x2="130" y2="90" stroke="var(--accent)" opacity=".5" stroke-dasharray="3 3"/>
+          <line x1="130" y1="90" x2="130" y2="165" stroke="var(--accent)" opacity=".5" stroke-dasharray="3 3"/>
+          <polyline fill="none" stroke="var(--accent)" stroke-width="3" points="40.0,165.0 54.4,144.3 68.8,128.6 83.2,116.4 97.6,106.5 112.0,98.3 126.4,91.5 140.8,85.8 155.2,80.8 169.6,76.5 184.0,72.7 198.4,69.3 212.8,66.4 227.2,63.7 241.6,61.3 256.0,59.1 270.4,57.1 284.8,55.3 299.2,53.7 313.6,52.1 328.0,50.7 342.4,49.4 356.8,48.2 371.2,47.1 385.6,46.0 400.0,45.0"/>
+          <circle cx="130" cy="90" r="4.5" fill="var(--accent)"/>
+          <g font-size="12" fill="currentColor" font-family="system-ui,sans-serif">
+            <text x="32" y="169" text-anchor="end">0</text>
+            <text x="32" y="94" text-anchor="end">0.5</text>
+            <text x="32" y="19" text-anchor="end">1</text>
+            <text x="130" y="183" text-anchor="middle">m</text>
+            <text x="220" y="183" text-anchor="middle">2m</text>
+            <text x="400" y="183" text-anchor="middle">4m</text>
+            <text x="250" y="38">sat(x, m) = x / (x + m)</text>
+          </g>
+        </svg>
+        <figcaption>Doubling x past the midpoint adds less and less, so one extreme gene can't dominate a signal.</figcaption>
+      </figure>
+      <div class="tbl"><table>
+        <thead><tr><th>Signal</th><th>Weight</th><th>Value (0–1)</th><th>Data</th></tr></thead>
+        <tbody>
+          <tr><td>Lineage selection</td><td>0.75</td><td>Mean of sat(pN/pS overall, 1) and sat(ω peak, 1); +0.15 (capped at 1) when the portal calls the gene under significant positive selection</td><td>Portal snapshot</td></tr>
+          <tr><td>Pathway interest</td><td>0.5</td><td>1 if the gene's functional class is one you selected, else 0. Defaults: cell wall, virulence, lipid. No classes selected = signal off</td><td>Catalog</td></tr>
+          <tr><td>Literature volume</td><td>0.25</td><td>sat(Europe PMC title/abstract hits, 40)</td><td>Fetched on demand</td></tr>
+          <tr><td>Annotation confidence</td><td>0.25</td><td>Agreement across the five annotation sources (below)</td><td>Portal snapshot</td></tr>
+        </tbody>
+      </table></div>
+      <h3>Annotation confidence</h3>
+      <p>The five product names are normalised (lower-cased, hedge words and the word "protein" removed, punctuation collapsed). Agreement is the share held by the most common name. Hedge words (probable, possible, putative, predicted, hypothetical, unknown, uncharacterised) discount it, and missing sources cap it:</p>
+      <div class="eq">
+        <math display="block"><mrow><mi>conf</mi><mo>=</mo><mi>clamp</mi><mo>(</mo><mspace width="0.2em"></mspace><mi>agree</mi><mo>×</mo><mo>(</mo><mn>1</mn><mo>−</mo><mn>0.55</mn><mo>·</mo><mi>hedged</mi><mo>)</mo><mo>×</mo><mo>(</mo><mn>0.6</mn><mo>+</mo><mn>0.4</mn><mo>·</mo><mfrac><mi>n</mi><mn>5</mn></mfrac><mo>)</mo><mspace width="0.2em"></mspace><mo>)</mo></mrow></math>
+        <span class="cap">agree = largest group of matching names ÷ names present; hedged = share of names with a hedge word; n = sources present (0–5).</span>
+      </div>
+      <p>So five databases all saying "conserved hypothetical protein" agree, but the hedging pulls the score down. When no portal annotations exist, the catalog's own product line is read instead: 0.05 for hypothetical or unknown, 0.4 if hedged, otherwise 0.75.</p>
+      <p>Literature counts are not fetched up front. <b>Fetch literature for the top 40</b> asks Europe PMC for a hit count for each of the current top 40 genes, four requests at a time. A gene whose request fails stays unscored on that signal instead of getting zero. The ranking pages 25 rows at a time and downloads as <code>geneprioritize.csv</code>.</p>
+    </section>
+
+    <section id="sources">
+      <h2>Data sources and refresh</h2>
+      <p class="sub">What ships with the site, what is built at deploy time, and what your browser asks for live.</p>
+      <svg viewBox="0 0 720 170" role="img" aria-label="Three tiers of data: committed snapshots, built at deploy, fetched in the browser" style="width:100%;height:auto;display:block;margin:12px 0">
+        <g font-family="system-ui,sans-serif" font-size="13" fill="currentColor">
+          <rect x="6" y="10" width="222" height="150" rx="14" fill="var(--soft)" stroke="var(--accent)" stroke-opacity=".4"/>
+          <text x="22" y="36" font-weight="700" fill="var(--accent)">COMMITTED (weekly check)</text>
+          <text x="22" y="62">genes.json · 4,018 genes</text>
+          <text x="22" y="84">portal-enrichment.json</text>
+          <text x="22" y="106">protein-table snapshot</text>
+          <text x="22" y="128">UniProt accession map</text>
+          <rect x="249" y="10" width="222" height="150" rx="14" fill="none" stroke="currentColor" stroke-opacity=".25"/>
+          <text x="265" y="36" font-weight="700" fill="var(--accent)">BUILT AT DEPLOY</text>
+          <text x="265" y="62">kegg.json from KEGG REST</text>
+          <text x="265" y="84">pathways, KO, EC, KGML boxes</text>
+          <text x="265" y="106">rebuilt when older than 7 days</text>
+          <text x="265" y="128">cached between runs</text>
+          <rect x="492" y="10" width="222" height="150" rx="14" fill="none" stroke="currentColor" stroke-opacity=".25"/>
+          <text x="508" y="36" font-weight="700" fill="var(--accent)">LIVE IN THE BROWSER</text>
+          <text x="508" y="62">UniProt · AlphaFold DB · PDBe</text>
+          <text x="508" y="84">STRING · KEGG map images</text>
+          <text x="508" y="106">Europe PMC · PubMed</text>
+          <text x="508" y="128">OpenAlex · portal images</text>
+        </g>
+      </svg>
+      <div class="tbl"><table>
+        <thead><tr><th>Source</th><th>Used for</th><th>When</th><th>If it fails</th></tr></thead>
+        <tbody>
+          <tr><td>TB Genome Portal H37Rv protein table</td><td>The catalog: Rv id, symbol, coordinates, strand, protein length, product</td><td>Committed snapshot; compared with upstream every Monday</td><td>The site keeps serving the committed catalog</td></tr>
+          <tr><td>UniProt proteome UP000001584</td><td>Rv id → UniProt accession, with a portal gene-page fallback for ORFs the proteome omits</td><td>Maintenance script, committed</td><td>Previous mapping is kept</td></tr>
+          <tr><td>TB Genome Portal gene pages</td><td>Five annotations, pN/pS (overall, L1–L4), positive-selection call and ω peak, sequence</td><td>Re-scraped when older than 7 days or when the catalog changes, 16–24 pages in parallel</td><td>Gene page shows a retry; Compare and ranking treat values as missing</td></tr>
+          <tr><td>KEGG REST (organism <code>mtu</code>)</td><td>Pathway list, gene → pathway / KO / EC links, KGML gene boxes for each map</td><td>Each deploy, if the cached index is older than 7 days; requests spaced 400 ms, 3 tries each</td><td>Build continues with the cached index; the panel links straight to KEGG if no index was published</td></tr>
+          <tr><td>UniProtKB REST</td><td>Protein panel; curated citations for literature</td><td>Browser, on opening a gene or searching</td><td>Retry button; literature carries on without it</td></tr>
+          <tr><td>AlphaFold DB API</td><td>Model metadata and PDB file</td><td>Browser</td><td>"No model" or retry; 3D falls back to links without WebGL</td></tr>
+          <tr><td>STRING API (taxon 83332)</td><td>Partners and network edges</td><td>Browser</td><td>Spokes only if the edge call fails; retry if both fail</td></tr>
+          <tr><td>Europe PMC REST</td><td>Ranked papers and counts</td><td>Browser</td><td>PubMed takes over the ranking</td></tr>
+          <tr><td>NCBI E-utilities</td><td>PubMed search and abstracts</td><td>Browser</td><td>Ignored if Europe PMC answered</td></tr>
+          <tr><td>OpenAlex</td><td>Extra papers, citation counts, abstracts</td><td>Browser</td><td>Ignored</td></tr>
+          <tr><td>Portal / GenomegaMap images</td><td>Operon, TMHMM, ω plots</td><td>Browser (hot-linked)</td><td>Labelled local sketch (TMHMM, ω) or hidden</td></tr>
+        </tbody>
+      </table></div>
+      <h3>The weekly freshness check</h3>
+      <p>A scheduled GitHub Actions workflow (<code>check-data-freshness.yml</code>) runs every Monday at 06:17 UTC and can be started by hand with a <i>force enrich</i> option.</p>
+      <ol class="steps">
+        <li><b>Compare the catalog.</b> <code>npm run data:check</code> downloads the live protein table and compares its bytes with the committed snapshot. It never writes files.</li>
+        <li><b>Check enrichment age.</b> The portal enrichment file records when it was built; older than 7 days (or unreadable, or forced) counts as stale.</li>
+        <li><b>Refresh what's stale.</b> A drifted catalog is replaced and <code>genes.json</code> rebuilt; then gene pages are re-scraped with 24 workers.</li>
+        <li><b>Commit and redeploy.</b> Changed data files are committed to <code>main</code>, then the same job builds the KEGG index, runs tests, type-checks, builds and deploys. (Pushes made by the workflow token don't start the normal deploy workflow, so it deploys itself.)</li>
+      </ol>
+      <p>The catalog file records the source URL, the snapshot path and its SHA-256 checksum, and has no build timestamp, so rebuilding an unchanged snapshot gives a byte-identical file. On load the app validates the file (types, unique ids, category totals, accession format) before any page uses it.</p>
+      <h3>Functional classes</h3>
+      <p>The 11 classes are assigned at build time by an ordered keyword rule list over the gene symbol and product (first match wins, most specific first: stable RNA, insertion/phage, PE/PPE, regulatory, information, lipid, virulence, cell wall, metabolism, hypothetical, else unclassified). They approximate the curated TubercuList classes rather than copying them.</p>
+    </section>
+
+    <section id="architecture">
+      <h2>How it's built</h2>
+      <dl class="kv">
+        <dt>Framework</dt><dd>React 18 + TypeScript, built with Vite 6, served under <code>/genes/</code>.</dd>
+        <dt>Routing</dt><dd>Hash routes (<code>#/browse</code>, <code>#/gene/:id</code>, <code>#/lookup</code>, <code>#/compare</code>), so it works on static hosting. Filters, sorts, pages and picks are kept in the URL.</dd>
+        <dt>Libraries</dt><dd>3Dmol.js for structures (loaded on demand), lucide-react icons. Charts, the genome ring, the neighbourhood track and the STRING graph are hand-drawn SVG.</dd>
+        <dt>Data files</dt><dd><code>data/genes.json</code>, <code>data/portal-enrichment.json</code>, <code>data/kegg.json</code>, each fetched once and kept in memory.</dd>
+        <dt>Caching</dt><dd>UniProt, AlphaFold and STRING answers are cached per accession or gene for the session; a failed request is dropped from the cache so Retry really retries.</dd>
+      </dl>
+    </section>
+
+    <section id="privacy">
+      <h2>Data and privacy</h2>
+      <div class="grid">
+        <div class="card"><div class="ico">⌂</div><h4>Stays on your device</h4><p><code>mtbscope-compare</code> (your pinned genes) and <code>mtbscope-theme</code> in localStorage. Nothing else is saved.</p></div>
+        <div class="card"><div class="ico">↗</div><h4>What leaves it</h4><p>Gene ids, accessions and your keywords go to the public services above when a panel loads or you search. No account, key or email is sent.</p></div>
+        <div class="card"><div class="ico">∅</div><h4>No tracking</h4><p>No analytics, no cookies, no backend. There is no sign-in.</p></div>
+      </div>
+    </section>
+
+    <section id="develop">
+      <h2>Deploy and development</h2>
+      <div class="flow">
+        <div class="step"><span class="k">Push</span><b>main</b><span>Any push to main, or a manual run.</span></div>
+        <div class="arrow" aria-hidden="true"></div>
+        <div class="step"><span class="k">Build data</span><b>KEGG index</b><span>Restored from cache, rebuilt if older than 7 days; soft-fails.</span></div>
+        <div class="arrow" aria-hidden="true"></div>
+        <div class="step"><span class="k">Check</span><b>Tests + types</b><span>Vitest suite, then <code>tsc --noEmit</code>.</span></div>
+        <div class="arrow" aria-hidden="true"></div>
+        <div class="step"><span class="k">Verify</span><b>Artifact</b><span>Required files present, <code>/genes/</code> paths, full 4,018-gene catalog.</span></div>
+        <div class="arrow" aria-hidden="true"></div>
+        <div class="step"><span class="k">Ship</span><b>GitHub Pages</b><span>harsh.bet/genes/</span></div>
+      </div>
+      <pre>npm ci
+npm run dev            # local dev server
+npm test               # vitest
+npm run typecheck      # tsc --noEmit
+npm run build          # type-check + vite build into dist/
+npm run data:kegg      # build public/data/kegg.json (needs KEGG access)
+npm run build:data     # rebuild genes.json from the committed snapshot (offline)
+npm run data:check     # compare the snapshot with upstream (read-only)
+npm run data:refresh   # replace the snapshot and rebuild genes.json
+npm run data:uniprot   # refresh the Rv id → UniProt mapping
+npm run data:enrich    # re-scrape portal gene pages</pre>
+      <p>This page is a single static file at <code>public/documentation/index.html</code>, copied into the build as-is.</p>
+    </section>
+
+    <section id="limits">
+      <h2>Limits and known gaps</h2>
+      <ul>
+        <li>Functional classes come from a keyword heuristic, so some genes land in a different class than the curated databases give them.</li>
+        <li>Portal annotations, pN/pS and sequences are up to about a week old. Live panels depend on third-party services being up and allowing browser requests.</li>
+        <li>Only protein-coding genes are in the catalog; nucleotide sequences are linked out (KEGG) rather than shown.</li>
+        <li>The literature count shown is Europe PMC's, even when PubMed, UniProt or OpenAlex add extra papers below it.</li>
+        <li>GenePrioritize weights are fixed in code. The score is a way to sort a long list, not a verdict on any gene.</li>
+        <li>Large KEGG overview maps are not drawn; they link out.</li>
+      </ul>
+      <details class="faq"><summary>Why does a gene show "No pN/pS for this gene yet"?</summary><p>The portal page for that gene has no pN/pS value in the latest snapshot. The value is missing, not zero, and the ranking treats it the same way.</p></details>
+      <details class="faq"><summary>Why did my keyword search show fewer papers than PubMed?</summary><p>The first query looks only in titles and abstracts so a gene that is merely cited in a reference list doesn't count. It widens to full text only when that finds nothing.</p></details>
+      <details class="faq"><summary>Is MtbScope affiliated with the TB Genome Portal or Mycobrowser?</summary><p>No. It is an independent educational reimplementation built on their public data, and links back to both on every gene.</p></details>
+    </section>
+  </main>
+</div>
+
+<footer><div class="in">
+  <span>MtbScope · harsh.bet</span>
+  <a href="../">Back to MtbScope</a>
+  <a href="https://github.com/Harsh4873/genes">Source on GitHub</a>
+</div></footer>
+
+<script>
+(function(){
+  var nav=document.querySelector('nav.toc details'),secs=[].slice.call(document.querySelectorAll('main section[id]'));
+  secs.forEach(function(s,i){
+    var h=s.querySelector('h2');if(!h)return;
+    if(!h.querySelector('.n')){var n=document.createElement('span');n.className='n';n.textContent=String(i+1).padStart(2,'0');h.prepend(n)}
+    var a=document.createElement('a');a.href='#'+s.id;a.textContent=h.textContent.replace(/^\d+/,'').trim();nav.appendChild(a);
+  });
+  if(matchMedia('(max-width:900px)').matches)nav.open=false;
+  nav.addEventListener('click',function(e){if(e.target.tagName==='A'&&matchMedia('(max-width:900px)').matches)nav.open=false});
+  var links=[].slice.call(nav.querySelectorAll('a'));
+  if('IntersectionObserver' in window){
+    var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){links.forEach(function(l){l.classList.toggle('on',l.getAttribute('href')==='#'+e.target.id)})}})},{rootMargin:'-20% 0px -70% 0px'});
+    secs.forEach(function(s){io.observe(s)});
+  }
+})();
+</script>
+</body>
+</html>
