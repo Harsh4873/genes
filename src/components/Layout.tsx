@@ -118,6 +118,8 @@ export function Layout({ genes, children }: { genes: Gene[]; children: React.Rea
         <div>
           MtbScope · built on data from the{' '}
           <a href="https://orca2.tamu.edu/U19/" target="_blank" rel="noopener noreferrer">TB Genome Portal</a>.
+          {' · '}
+          <a href={`${import.meta.env.BASE_URL}documentation/`}>Docs</a>
         </div>
       </footer>
     </div>
