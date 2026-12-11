@@ -120,3 +120,45 @@ describe('genome neighbourhood', () => {
     expect(niceTicks(269)).toEqual([1, 50, 100, 150, 200, 250, 269]);
   });
 });
+
+import { filterPapers, highlight, highlightTerms, NO_FILTERS, toBibtex, toRis, topKeywords, yearBins } from '../src/lib/paperTools';
+import { plainAbstract, toPaper } from '../src/lib/literature';
+
+describe('paper tools', () => {
+  const a = toPaper({
+    id: '1', source: 'MED', pmid: '1', doi: '10.1/x', title: 'InhA and isoniazid resistance', authorString: 'Smith J, Doe A.',
+    journalTitle: 'J Bact', pubYear: '1998', isOpenAccess: 'Y', pubTypeList: { pubType: ['Review'] },
+    abstractText: '<h4>Background</h4>Mutations in <i>inhA</i> &amp; katG.', keywordList: { keyword: ['isoniazid', 'InhA'] },
+    meshHeadingList: { meshHeading: [{ descriptorName: 'Drug Resistance' }] },
+  })!;
+  const b = toPaper({ id: '2', source: 'PPR', title: 'A preprint on inhA', pubYear: '2024', keywordList: { keyword: ['isoniazid'] } })!;
+  it('parses abstracts, keywords and review type from Europe PMC', () => {
+    expect(a.abstract).toBe('Background Mutations in inhA & katG.');
+    expect(a.isReview).toBe(true);
+    expect(a.keywords).toEqual(['isoniazid', 'InhA', 'Drug Resistance']);
+    expect(plainAbstract('')).toBeNull();
+  });
+  it('filters, bins years and finds shared topics', () => {
+    expect(filterPapers([a, b], { ...NO_FILTERS, noPreprints: true })).toEqual([a]);
+    expect(filterPapers([a, b], { ...NO_FILTERS, text: 'katg' })).toEqual([a]);
+    expect(filterPapers([a, b], { ...NO_FILTERS, yearFrom: 2020, yearTo: 2025 })).toEqual([b]);
+    const bins = yearBins([a, b]);
+    expect(bins[0]).toMatchObject({ from: 1995, count: 1 });
+    expect(bins.at(-1)).toMatchObject({ to: 2024, count: 1 });
+    expect(topKeywords([a, b])).toEqual([{ term: 'isoniazid', count: 2 }]);
+  });
+  it('highlights gene names as whole words only', () => {
+    const terms = highlightTerms([g('Rv1484', 1, 2, '+')].map((x) => ({ ...x, gene: 'inhA' })), 'isoniazid');
+    const segs = highlight('inhA, inhAB and Rv1484 vs isoniazid', terms);
+    expect(segs.filter((s) => s.hit).map((s) => s.text)).toEqual(['inhA', 'Rv1484', 'isoniazid']);
+  });
+  it('exports BibTeX and RIS', () => {
+    const bib = toBibtex([a, a]);
+    expect(bib).toContain('@article{smith1998,');
+    expect(bib).toContain('@article{smith1998a,');
+    expect(bib).toContain('author = {Smith J and Doe A}');
+    const ris = toRis([b]);
+    expect(ris.split('\r\n')[0]).toBe('TY  - UNPB');
+    expect(ris).toContain('ER  - ');
+  });
+});
