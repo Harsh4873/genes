@@ -19,9 +19,9 @@ import {
 } from '../lib/portalPlots';
 
 const PRESETS: { name: string; desc: string; orfs: string[] }[] = [
-  { name: 'First-line drug targets', desc: 'rpoB · katG · inhA · gyrA · embB', orfs: ['Rv0667', 'Rv1908c', 'Rv1484', 'Rv0006', 'Rv3795'] },
-  { name: 'DosR dormancy regulon', desc: 'dosR · hspX · Rv2626c · Rv2623 · Rv2028c', orfs: ['Rv3133c', 'Rv2031c', 'Rv2626c', 'Rv2623', 'Rv2028c'] },
-  { name: 'ESX-1 secretion system', desc: 'esxA · esxB · eccD1 · espI · Rv3870', orfs: ['Rv3875', 'Rv3874', 'Rv3877', 'Rv3876', 'Rv3870'] },
+  { name: 'First-line drug targets', desc: 'rpoB, katG, inhA, gyrA, embB', orfs: ['Rv0667', 'Rv1908c', 'Rv1484', 'Rv0006', 'Rv3795'] },
+  { name: 'DosR dormancy regulon', desc: 'dosR, hspX, Rv2626c, Rv2623, Rv2028c', orfs: ['Rv3133c', 'Rv2031c', 'Rv2626c', 'Rv2623', 'Rv2028c'] },
+  { name: 'ESX-1 secretion system', desc: 'esxA, esxB, eccD1, espI, Rv3870', orfs: ['Rv3875', 'Rv3874', 'Rv3877', 'Rv3876', 'Rv3870'] },
 ];
 
 export function Compare({ dataset }: { dataset: Dataset }) {
@@ -168,11 +168,11 @@ export function Compare({ dataset }: { dataset: Dataset }) {
             </div>
           )} />
           <Row label="Location" render={(g) => <span className="mono" style={{ fontSize: 12.5 }}>{fmtCoord(g.start)}–{fmtCoord(g.end)} {g.strand}</span>} />
-          <Row label="Length" render={(g) => <span className="tabnum">{fmtInt(g.length)} aa · {fmtInt(g.bp)} bp</span>} />
+          <Row label="Length" render={(g) => <span className="tabnum">{fmtInt(g.length)} aa, {fmtInt(g.bp)} bp</span>} />
           <Row label="pN/pS overall" render={(_, e) => <span className="tabnum">{formatPnps(e?.pnps?.overall)}</span>} />
           <Row label="pN/pS L1–L4" render={(_, e) => (
             <span className="tabnum dim" style={{ fontSize: 12 }}>
-              {formatPnps(e?.pnps?.L1)} · {formatPnps(e?.pnps?.L2)} · {formatPnps(e?.pnps?.L3)} · {formatPnps(e?.pnps?.L4)}
+              {formatPnps(e?.pnps?.L1)}, {formatPnps(e?.pnps?.L2)}, {formatPnps(e?.pnps?.L3)}, {formatPnps(e?.pnps?.L4)}
             </span>
           )} />
           <Row label="Positive selection" source="Portal analysis" render={(_, e) => <span>{positiveSelectionSummary(e)}</span>} />

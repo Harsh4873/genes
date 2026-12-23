@@ -18,5 +18,5 @@ export function positiveSelectionFields(enrichment?: PortalGeneEnrichment): Posi
 export function positiveSelectionSummary(enrichment?: PortalGeneEnrichment): string {
   const { selected, peak, lower } = positiveSelectionFields(enrichment);
   if (selected === undefined && peak === undefined && lower === undefined) return 'Not available';
-  return `${selected === undefined ? 'Not available' : selected ? 'YES' : 'NO'} · peak ${peak ?? '—'} (${lower ?? '—'})`;
+  return `${selected === undefined ? 'Not available' : selected ? 'YES' : 'NO'}, peak ${peak ?? '—'} (${lower ?? '—'})`;
 }

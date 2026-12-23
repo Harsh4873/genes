@@ -210,7 +210,7 @@ export function GenomeRing({ genes }: { genes: Gene[] }) {
           <>
             <div className="ring-name">{hover.gene ?? hover.orf}</div>
             <div className="ring-meta mono">
-              {hover.orf} · {fmtInt(hover.start)}–{fmtInt(hover.end)} ({hover.strand})
+              {hover.orf}, {fmtInt(hover.start)}–{fmtInt(hover.end)} ({hover.strand})
             </div>
             <div className="ring-ann">{hover.annotation || 'No product description.'}</div>
             <div className="ring-cat">
@@ -221,7 +221,7 @@ export function GenomeRing({ genes }: { genes: Gene[] }) {
           <>
             <div className="ring-name">H37Rv</div>
             <div className="ring-meta">
-              {(length / 1e6).toFixed(2)} Mb · {fmtInt(genes.length)} genes
+              {(length / 1e6).toFixed(2)} Mb, {fmtInt(genes.length)} genes
             </div>
             <div className="ring-hint">Hover a gene to read it, click to open.</div>
           </>

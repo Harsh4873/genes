@@ -103,7 +103,7 @@ export function KeggPathways({ gene, dataset }: { gene: Gene; dataset: Dataset }
                 title={`mtu${p.number}`}
               >
                 {p.title}
-                {p.overview ? <span className="faint"> · overview</span> : null}
+                {p.overview ? <span className="faint"> (overview)</span> : null}
               </button>
             ))}
           </div>
@@ -153,7 +153,7 @@ function PathwayMap({ pathway, gene, dataset }: { pathway: GenePathway; gene: Ge
     <div className="kegg-toolbar">
       <span className="dim" style={{ fontSize: 12.5 }}>
         <span className="mono">mtu{pathway.number}</span>
-        {pathway.boxes.length ? <> · {orfs.length} H37Rv genes on this map, click one to open it</> : null}
+        {pathway.boxes.length ? <>: {orfs.length} H37Rv genes on this map. Click one to open it.</> : null}
       </span>
       <span className="kegg-toolbar-actions">
         {pathway.image && !failed ? (

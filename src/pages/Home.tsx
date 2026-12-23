@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
-import { ArrowRight, BookOpen, Columns3, FlaskConical, Table2 } from 'lucide-react';
+import { BookOpen, Columns3, FlaskConical, Table2 } from 'lucide-react';
 import type { Dataset } from '../lib/types';
-import { CATEGORIES, category } from '../lib/categories';
+import { CATEGORIES } from '../lib/categories';
 import { href, navigate } from '../lib/router';
 import { SELECTION_VISIBLE } from '../lib/selectionVisibility';
 import { fmtInt } from '../lib/format';
@@ -36,18 +36,12 @@ export function Home({ dataset }: { dataset: Dataset }) {
     <div className="container">
       <section className="hero hero-split">
         <div className="hero-copy">
-          <div className="hero-kicker">Mycobacterium tuberculosis H37Rv</div>
-          <h1>Every TB gene, one search away.</h1>
+          <h1>Look up any <em>M. tuberculosis</em> gene</h1>
           <p className="lede">
-            Look up a gene, see what's known about it, read the papers, and line a few up side by side.
+            See its function, neighbors, structure and papers, or compare several genes side by side.
           </p>
           <div className="hero-search">
             <GeneSearch genes={dataset.genes} variant="hero" placeholder="Try katG, Rv0667, gyrase or efflux" />
-          </div>
-          <div style={{ display: 'flex', gap: 10, marginTop: 16, flexWrap: 'wrap' }}>
-            <a className="btn btn-primary" href={href('browse')}><Table2 size={16} /> Browse genes</a>
-            <a className="btn" href={href('lookup')}><BookOpen size={16} /> GeneLookup</a>
-            <a className="btn" href={href('compare')}><Columns3 size={16} /> Compare</a>
           </div>
           <div style={{ marginTop: 18, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             <span className="faint" style={{ fontSize: 13 }}>Jump to:</span>
@@ -109,19 +103,16 @@ export function Home({ dataset }: { dataset: Dataset }) {
             <a className="link-card" href={href('lookup')}>
               <h3><BookOpen size={18} style={{ color: 'var(--accent)' }} /> GeneLookup</h3>
               <p>Find papers on a gene, or on a gene and a topic.</p>
-              <span className="btn btn-ghost btn-sm" style={{ marginTop: 10, paddingLeft: 0 }}>Look up a gene <ArrowRight size={15} /></span>
             </a>
             {SELECTION_VISIBLE ? (
               <a className="link-card" href={href('selection')}>
                 <h3><FlaskConical size={18} style={{ color: 'var(--accent)' }} /> Selection Lab</h3>
                 <p>Genome-wide selection data. Needs a passphrase.</p>
-                <span className="btn btn-ghost btn-sm" style={{ marginTop: 10, paddingLeft: 0 }}>Open the Lab <ArrowRight size={15} /></span>
               </a>
             ) : null}
             <a className="link-card" href={href('compare')}>
               <h3><Columns3 size={18} style={{ color: 'var(--accent)' }} /> Compare genes</h3>
               <p>Put a few genes next to each other. The link keeps your picks.</p>
-              <span className="btn btn-ghost btn-sm" style={{ marginTop: 10, paddingLeft: 0 }}>Compare genes <ArrowRight size={15} /></span>
             </a>
             <a className="link-card" href={href('browse')}>
               <h3><Table2 size={18} style={{ color: 'var(--accent)' }} /> Gene browser</h3>
@@ -131,16 +122,6 @@ export function Home({ dataset }: { dataset: Dataset }) {
         </div>
       </section>
 
-      <section className="section">
-        <div className="card card-pad" style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
-          <span className="dim" style={{ fontSize: 13.5, fontWeight: 600 }}>Browse a class:</span>
-          {CATEGORIES.filter((c) => dataset.categories[c.id]).map((c) => (
-            <a key={c.id} className="chip" href={href(`browse?cat=${c.id}`)}>
-              <span className="dot" style={{ background: category(c.id).color }} /> {c.short}
-            </a>
-          ))}
-        </div>
-      </section>
     </div>
   );
 }

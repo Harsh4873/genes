@@ -46,7 +46,7 @@ export default function App() {
 
   useEffect(() => {
     if (!SELECTION_VISIBLE && route.path === 'selection') {
-      document.title = 'Overview · MtbScope';
+      document.title = 'MtbScope';
       replaceRoute('home');
       return;
     }
@@ -60,7 +60,7 @@ export default function App() {
             : route.path === 'lookup'
               ? 'GeneLookup'
               : route.path;
-    document.title = `${label} · MtbScope`;
+    document.title = route.path === 'home' ? 'MtbScope' : `${label[0].toUpperCase()}${label.slice(1)} - MtbScope`;
   }, [route.path, route.params.id]);
 
   let page: React.ReactNode;

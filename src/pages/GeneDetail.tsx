@@ -120,7 +120,6 @@ export function GeneDetail({ dataset, orf }: { dataset: Dataset; orf: string }) 
         <div className="titleblock">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6, flexWrap: 'wrap' }}>
             <CategoryTag id={gene.category} />
-            <span className="faint">·</span>
             <span className="dim" style={{ fontSize: 13 }}>{c.label}</span>
           </div>
           <h1 className="mono"><span>{gene.orf}</span>{gene.gene ? <span className="sym">{gene.gene}</span> : null}</h1>
@@ -174,7 +173,7 @@ export function GeneDetail({ dataset, orf }: { dataset: Dataset; orf: string }) 
                 <dt>Coordinates in H37Rv</dt>
                 <dd className="mono">{fmtCoord(gene.start)} – {fmtCoord(gene.end)} <StrandBadge strand={gene.strand} /></dd>
                 <dt>Gene length</dt>
-                <dd>{fmtInt(gene.bp)} bp (with stop) · {fmtInt(gene.length)} aa</dd>
+                <dd>{fmtInt(gene.bp)} bp (with stop), {fmtInt(gene.length)} aa</dd>
                 <dt>Gene name</dt>
                 <dd>{gene.gene ?? <span className="faint">—</span>}</dd>
                 <dt>UniProt</dt>

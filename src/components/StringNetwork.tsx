@@ -111,7 +111,7 @@ export function StringNetwork({ gene, dataset }: { gene: Gene; dataset: Dataset 
               <span className="string-score mono">{p.score.toFixed(3)}</span>
               {dataset.byOrf.has(p.orf) ? <a href={href(`gene/${p.orf}`)}>{label(p.orf)}</a> : <span>{label(p.orf)}</span>}
               <span className="faint mono"> {p.orf}</span>
-              <div className="faint string-ev">{p.evidence.join(' · ') || 'Combined score'}</div>
+              <div className="faint string-ev">{p.evidence.join(', ') || 'Combined score'}</div>
             </li>
           ))}
         </ol>

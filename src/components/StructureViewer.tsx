@@ -124,7 +124,7 @@ export function StructureViewer({ gene }: { gene: Gene }) {
       <div className="structure-toolbar">
         <div className="segmented" role="group" aria-label="Colour the model by">
           <button type="button" className={`segmented-item${mode === 'plddt' ? ' on' : ''}`} onClick={() => setMode('plddt')}>Confidence</button>
-          <button type="button" className={`segmented-item${mode === 'rainbow' ? ' on' : ''}`} onClick={() => setMode('rainbow')}>N → C</button>
+          <button type="button" className={`segmented-item${mode === 'rainbow' ? ' on' : ''}`} onClick={() => setMode('rainbow')}>N to C</button>
         </div>
         <div className="structure-actions">
           <button type="button" className="btn btn-sm" onClick={() => setSpinning((s) => !s)} disabled={status !== 'ready' || !!viewerError}>
@@ -148,7 +148,7 @@ export function StructureViewer({ gene }: { gene: Gene }) {
         {status === 'loading' ? <div className="structure-overlay dim">Loading the AlphaFold model…</div> : null}
         {hovered?.resi ? (
           <div className="structure-hover mono">
-            {hovered.resn} {hovered.resi} · pLDDT {hovered.b?.toFixed(1)}
+            {hovered.resn} {hovered.resi}, pLDDT {hovered.b?.toFixed(1)}
           </div>
         ) : null}
       </div>
@@ -178,8 +178,8 @@ export function StructureViewer({ gene }: { gene: Gene }) {
           <p className="panel-note" style={{ marginTop: 6 }}>
             {model.entryId}
             {model.version ? ` v${model.version}` : ''}
-            {model.meanPlddt !== null ? ` · mean pLDDT ${model.meanPlddt.toFixed(1)}` : ''}
-            {model.created ? ` · model ${model.created}` : ''} · drag to rotate, scroll to zoom.
+            {model.meanPlddt !== null ? `, mean pLDDT ${model.meanPlddt.toFixed(1)}` : ''}
+            {model.created ? `, modelled ${model.created}` : ''}. Drag to rotate, scroll to zoom.
             {model.paeImageUrl ? (
               <>
                 {' '}

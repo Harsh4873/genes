@@ -67,10 +67,10 @@ export function ProteinPanel({ gene }: { gene: Gene }) {
             <a href={`https://www.uniprot.org/uniprotkb/${data.accession}/entry`} target="_blank" rel="noopener noreferrer">
               UniProt {data.accession} <ExternalLink size={11} />
             </a>
-            {' · '}
+            {', '}
             {data.reviewed ? 'Swiss-Prot (reviewed)' : 'TrEMBL (unreviewed)'}
-            {data.annotationScore ? ` · annotation score ${data.annotationScore}/5` : ''}
-            {data.length ? ` · ${data.length} aa` : ''}
+            {data.annotationScore ? `, annotation score ${data.annotationScore}/5` : ''}
+            {data.length ? `, ${data.length} aa` : ''}
           </div>
         </div>
         {data.ecNumbers.length ? (
@@ -249,7 +249,7 @@ function FeatureMap({ features, length }: { features: ProteinFeature[]; length: 
         {hover ? (
           <>
             <strong>{hover.type}</strong>
-            {hover.description ? ` · ${hover.description}` : ''} · residues {hover.start}
+            {hover.description ? `: ${hover.description}` : ''}, residues {hover.start}
             {hover.end !== hover.start ? `–${hover.end}` : ''}
           </>
         ) : (
@@ -288,7 +288,7 @@ function PdbGallery({ summary }: { summary: ProteinSummary }) {
             <img src={pdbImageUrl(p.id)} alt={`PDB ${p.id} structure`} loading="lazy" width={200} height={200} onError={(e) => ((e.currentTarget.style.visibility = 'hidden'))} />
             <span className="pdb-id mono">{p.id}</span>
             <span className="pdb-meta faint">
-              {[p.method, p.resolution].filter(Boolean).join(' · ') || 'PDB entry'}
+              {[p.method, p.resolution].filter(Boolean).join(', ') || 'PDB entry'}
             </span>
           </a>
         ))}

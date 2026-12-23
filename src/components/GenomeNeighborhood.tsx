@@ -35,7 +35,7 @@ export function GenomeNeighborhood({ gene, dataset }: { gene: Gene; dataset: Dat
     <div className="nbhd">
       <div className="structure-toolbar">
         <span className="dim mono" style={{ fontSize: 12.5 }}>
-          {fmtCoord(win.start)} – {fmtCoord(win.end)} · {win.genes.length} genes
+          {fmtCoord(win.start)} to {fmtCoord(win.end)}, {win.genes.length} genes
         </span>
         <div className="structure-actions">
           <button type="button" className="btn btn-sm" onClick={() => setZoom((z) => Math.max(0, z - 1))} disabled={zoom === 0} aria-label="Zoom in">
@@ -83,7 +83,7 @@ export function GenomeNeighborhood({ gene, dataset }: { gene: Gene; dataset: Dat
         </svg>
       </div>
       <p className="fm-readout dim">
-        <strong>{shown.name}</strong> <span className="mono">{shown.orf}</span> · {fmtCoord(shown.start)}–{fmtCoord(shown.end)} ({shown.strand}) ·{' '}
+        <strong>{shown.name}</strong> <span className="mono">{shown.orf}</span>, {fmtCoord(shown.start)}–{fmtCoord(shown.end)} ({shown.strand}):{' '}
         {shown.annotation}
       </p>
       <p className="panel-note">Click a gene to open it.</p>
