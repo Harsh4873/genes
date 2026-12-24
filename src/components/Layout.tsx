@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Dna, Menu, MonitorSmartphone, Moon, Sun, X } from 'lucide-react';
+import { Menu, MonitorSmartphone, Moon, Sun, X } from 'lucide-react';
 import type { Gene } from '../lib/types';
 import { href, useRoute } from '../lib/router';
 import { SELECTION_VISIBLE } from '../lib/selectionVisibility';
@@ -69,7 +69,7 @@ export function Layout({ genes, children }: { genes: Gene[]; children: React.Rea
       </a>
       <header className={`topnav${menuOpen ? ' menu-open' : ''}`}>
         <a className="brand" href={href('home')} aria-label="MtbScope home">
-          <span className="logo"><Dna size={18} /></span>
+          <img className="logo" src={`${import.meta.env.BASE_URL}favicon.png`} alt="" width={30} height={30} />
           <span>
             MtbScope<br />
             <small>M. tuberculosis H37Rv</small>

@@ -56,8 +56,19 @@ export function persistTheme(theme: Theme, storage: ThemeStorage | null = safeSt
   }
 }
 
+const BAR = { light: '#ffffff', dark: '#111720' } as const;
+
+/** Phones color their status bar from these tags; keep them on the header's color for the theme in use. */
+function paintStatusBar(theme: Theme): void {
+  if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
+  document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((tag) => {
+    tag.content = theme === 'system' ? BAR[tag.media.includes('dark') ? 'dark' : 'light'] : BAR[theme];
+  });
+}
+
 export function applyTheme(theme: Theme, root: ThemeRoot | null = safeRoot()): void {
   if (!root) return;
+  paintStatusBar(theme);
   if (theme === 'system') root.removeAttribute('data-theme');
   else root.setAttribute('data-theme', theme);
 }

@@ -1,20 +1,36 @@
 {
   "name": "MtbScope — TB Genome Portal",
   "short_name": "MtbScope",
-  "description": "A fast, comparison-first browser for the Mycobacterium tuberculosis H37Rv genome.",
+  "description": "Look up any Mycobacterium tuberculosis H37Rv gene, read the papers on it, and compare genes side by side.",
   "id": "/genes/",
   "start_url": "/genes/",
   "scope": "/genes/",
   "display": "standalone",
   "background_color": "#0a0e13",
   "theme_color": "#0d9488",
-  "categories": ["education", "science", "reference"],
+  "categories": [
+    "education",
+    "science",
+    "reference"
+  ],
   "icons": [
     {
-      "src": "/genes/favicon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "/genes/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
       "purpose": "any"
+    },
+    {
+      "src": "/genes/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/genes/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

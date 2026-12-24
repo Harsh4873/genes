@@ -62,7 +62,7 @@ jobs:
 
           const required = [
             'dist/index.html',
-            'dist/favicon.svg',
+            'dist/favicon.png',
             'dist/manifest.webmanifest',
             'dist/data/genes.json',
             'dist/data/portal-enrichment.json',
