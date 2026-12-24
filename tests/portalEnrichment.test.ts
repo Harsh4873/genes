@@ -10,13 +10,29 @@ describe('portal enrichment helpers', () => {
       },
     }, 'catalog product')).toEqual([
       { source: 'TBDB', value: 'hypothetical protein' },
-      { source: 'TUBERCULIST', value: 'Probable conserved membrane protein' },
+      { source: 'TubercuList', value: 'Probable conserved membrane protein' },
+    ]);
+  });
+
+  it('puts databases that say the same thing on one line, keeping the fullest wording', () => {
+    expect(annotationRows({
+      annotations: {
+        TBDB: 'DNA-directed RNA polymerase subunit beta',
+        REFSEQ: 'DNA-directed RNA polymerase subunit beta',
+        PATRIC: 'DNA-directed RNA polymerase beta subunit (EC 2.7.7.6)',
+        TUBERCULIST: 'DNA-directed RNA polymerase (beta chain) RpoB',
+        NCBI: 'DNA-directed RNA polymerase, subunit beta!',
+      },
+    }, 'catalog product')).toEqual([
+      { source: 'TBDB, RefSeq, NCBI', value: 'DNA-directed RNA polymerase, subunit beta!' },
+      { source: 'PATRIC', value: 'DNA-directed RNA polymerase beta subunit (EC 2.7.7.6)' },
+      { source: 'TubercuList', value: 'DNA-directed RNA polymerase (beta chain) RpoB' },
     ]);
   });
 
   it('falls back to the catalog product when enrichment is missing', () => {
     expect(annotationRows(null, 'Probable conserved membrane protein')).toEqual([
-      { source: 'Catalog', value: 'Probable conserved membrane protein' },
+      { source: 'Reference annotation', value: 'Probable conserved membrane protein' },
     ]);
   });
 

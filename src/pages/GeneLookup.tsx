@@ -144,7 +144,8 @@ export function GeneLookup({ dataset }: { dataset: Dataset }) {
             <BookOpen size={22} style={{ color: 'var(--accent)' }} aria-hidden /> GeneLookup
           </h1>
           <p className="dim" style={{ marginTop: 6, maxWidth: 720 }}>
-            Pick a gene, add a topic if you want one, and read the papers.
+            Pick a gene, add a topic if you want one, and read the papers. Searches run against Europe PMC, PubMed, UniProt and
+            OpenAlex when you press the button.
           </p>
         </div>
       </div>
@@ -505,7 +506,7 @@ function SingleGeneSummary({
 
       {showLineage && enrichment ? (
         <>
-          <SectionTitle aside={<SourceBadge kind="reference" compact />}>Lineage selection</SectionTitle>
+          <SectionTitle>Lineage selection</SectionTitle>
           <dl className="kv kv-lineage">
             <dt>pN/pS overall</dt>
             <dd className="tabnum">{fmt(enrichment.pnps?.overall, 3)}</dd>
@@ -682,8 +683,17 @@ function Prioritize({
         <ListOrdered size={15} aria-hidden /> GenePrioritize
       </SectionTitle>
       <p className="dim" style={{ marginTop: 0, fontSize: 13.5, maxWidth: '74ch' }}>
-        Each signal is scaled 0 to 1 and averaged. Missing data doesn't count against a gene.
+        Genes ranked by how much is known about them and how much they vary. Each bar below is one signal, scaled 0 to 1 and
+        averaged; a signal nobody has measured for a gene is left out rather than counted as zero.
       </p>
+      <dl className="signal-key">
+        {(SELECTION_VISIBLE ? SIGNAL_META : SIGNAL_META.filter((meta) => !meta.locked)).map((meta) => (
+          <div key={meta.id}>
+            <dt>{meta.short}</dt>
+            <dd title={meta.help}>{meta.label}</dd>
+          </div>
+        ))}
+      </dl>
 
       <div className="chip-row">
         <span className="dim" style={{ fontSize: 12.5 }}>Pathways of interest:</span>
@@ -713,8 +723,8 @@ function Prioritize({
         </button>
         <span className="dim" style={{ fontSize: 12.5 }}>
           {pending.length
-            ? 'Counts are fetched for the current top of the ranking, not the whole genome.'
-            : `Literature counted for the top ${SHORTLIST}.`}
+            ? `Paper counts are fetched for the top ${SHORTLIST} genes, not all ${'4,018'}.`
+            : `Paper counts are in for the top ${SHORTLIST}.`}
         </span>
       </div>
 

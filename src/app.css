@@ -1357,3 +1357,10 @@ a:hover .string-node circle { stroke: var(--accent); }
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+
+/* ---------- What each ranking signal means ---------- */
+
+.signal-key { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 10px 0 2px; color: var(--muted); font-size: 12.5px; }
+.signal-key > div { display: flex; gap: 6px; }
+.signal-key dt { font-weight: 700; }
+.signal-key dd { margin: 0; }

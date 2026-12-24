@@ -83,20 +83,51 @@ export async function loadPortalEnrichment(): Promise<Map<string, PortalGeneEnri
   return loadPromise;
 }
 
+const SOURCE_NAMES: Record<string, string> = {
+  TBDB: 'TBDB',
+  REFSEQ: 'RefSeq',
+  PATRIC: 'PATRIC',
+  TUBERCULIST: 'TubercuList',
+  NCBI: 'NCBI',
+  CATALOG: 'Reference annotation',
+};
+
+/** Wording differs between databases without the meaning differing. */
+function sameWording(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+/**
+ * What each database says this gene does, with the ones that agree on a single line.
+ * Five rows of the same sentence say no more than one row naming five sources.
+ */
 export function annotationRows(
   enrichment: PortalGeneEnrichment | null | undefined,
   fallbackProduct: string,
 ): { source: string; value: string }[] {
   const a = enrichment?.annotations;
-  const rows = [
+  const found = [
     { source: 'TBDB', value: a?.TBDB },
     { source: 'REFSEQ', value: a?.REFSEQ },
     { source: 'PATRIC', value: a?.PATRIC },
     { source: 'TUBERCULIST', value: a?.TUBERCULIST },
     { source: 'NCBI', value: a?.NCBI },
-  ].filter((r): r is { source: string; value: string } => Boolean(r.value));
-  if (!rows.length && fallbackProduct) return [{ source: 'Catalog', value: fallbackProduct }];
-  return rows;
+  ].filter((row): row is { source: string; value: string } => Boolean(row.value?.trim()));
+  if (!found.length) return fallbackProduct ? [{ source: SOURCE_NAMES.CATALOG, value: fallbackProduct }] : [];
+
+  const groups: { sources: string[]; value: string }[] = [];
+  for (const row of found) {
+    // The longest wording of an agreeing group is the one that says the most.
+    const match = groups.find((group) => sameWording(group.value) === sameWording(row.value));
+    if (match) {
+      match.sources.push(row.source);
+      if (row.value.length > match.value.length) match.value = row.value;
+    } else groups.push({ sources: [row.source], value: row.value });
+  }
+  return groups.map((group) => ({
+    source: group.sources.map((name) => SOURCE_NAMES[name] ?? name).join(', '),
+    value: group.value,
+  }));
 }
 
 export function formatPnps(value: number | undefined): string {

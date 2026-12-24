@@ -56,10 +56,10 @@ export function GeneDetail({ dataset, orf }: { dataset: Dataset; orf: string }) 
         <div className="empty-state">
           <TriangleAlert size={30} />
           <h2>No gene “{orf}”</h2>
-          <p className="dim">That identifier isn't in the H37Rv catalog. Try a search from the top bar, or look it up as a paper term.</p>
+          <p className="dim">That identifier isn’t in the H37Rv catalog. Search from the top bar, or look for it in the papers instead.</p>
           <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap', marginTop: 12 }}>
-            <a className="btn" href={href('browse')}><ArrowLeft size={15} /> Back to browser</a>
-            <a className="btn btn-primary" href={href(`lookup?term=${encodeURIComponent(orf)}`)}>Search GeneLookup</a>
+            <a className="btn" href={href('browse')}><ArrowLeft size={15} /> All genes</a>
+            <a className="btn btn-primary" href={href(`lookup?term=${encodeURIComponent(orf)}`)}>Look for it in papers</a>
           </div>
         </div>
       </div>
@@ -136,9 +136,9 @@ export function GeneDetail({ dataset, orf }: { dataset: Dataset; orf: string }) 
         </div>
       </div>
 
-      <div className="source-strip" aria-label="Data source summary">
+      <div className="source-strip" aria-label="Where this comes from">
         <SourceBadge kind="reference" />
-        <span className="dim">From the TB Genome Portal.</span>
+        <span className="dim">Everything below is the published H37Rv annotation and public databases, not our own measurements.</span>
       </div>
 
       <div className="divider" />
@@ -146,16 +146,10 @@ export function GeneDetail({ dataset, orf }: { dataset: Dataset; orf: string }) 
       <div className="detail-grid">
         <div style={{ display: 'grid', gap: 18 }}>
           <div>
-            <SectionTitle aside={<SourceBadge kind="reference" compact />}>Current annotations</SectionTitle>
+            <SectionTitle>Current annotations</SectionTitle>
             <div className="card card-pad">
               {loading && !enrichment ? <p className="dim">Loading portal annotations…</p> : null}
               <dl className="kv">
-                <dt>TBCAP</dt>
-                <dd className="dim">
-                  <a href={`${portalGenePage(gene.orf)}#TBCAP`} target="_blank" rel="noopener noreferrer">
-                    Community annotations on portal <ExternalLink size={12} />
-                  </a>
-                </dd>
                 {ann.map((row) => (
                   <Fragment key={row.source}>
                     <dt>{row.source}</dt>
@@ -163,11 +157,16 @@ export function GeneDetail({ dataset, orf }: { dataset: Dataset; orf: string }) 
                   </Fragment>
                 ))}
               </dl>
+              <p className="panel-note">
+                <a href={`${portalGenePage(gene.orf)}#TBCAP`} target="_blank" rel="noopener noreferrer">
+                  Community notes on the portal <ExternalLink size={12} />
+                </a>
+              </p>
             </div>
           </div>
 
           <div>
-            <SectionTitle aside={<SourceBadge kind="reference" compact />}>Locus</SectionTitle>
+            <SectionTitle>Locus</SectionTitle>
             <div className="card card-pad">
               <dl className="kv">
                 <dt>Coordinates in H37Rv</dt>
@@ -183,7 +182,7 @@ export function GeneDetail({ dataset, orf }: { dataset: Dataset; orf: string }) 
           </div>
 
           <div>
-            <SectionTitle aside={<SourceBadge kind="reference" compact />}>Operon</SectionTitle>
+            <SectionTitle>Operon</SectionTitle>
             <div className="card card-pad">
               <PortalFigure
                 src={portalOperonUrl(gene.orf).replace(/\.svg$/, '.png')}
@@ -203,7 +202,7 @@ export function GeneDetail({ dataset, orf }: { dataset: Dataset; orf: string }) 
           </div>
 
           <div>
-            <SectionTitle aside={<SourceBadge kind="reference" compact />}>Trans-membrane region (TMHMM)</SectionTitle>
+            <SectionTitle>Where the protein crosses the membrane</SectionTitle>
             <div className="card card-pad">
               <PortalFigure
                 src={portalTmhmmUrl(gene.orf)}
@@ -215,7 +214,7 @@ export function GeneDetail({ dataset, orf }: { dataset: Dataset; orf: string }) 
           </div>
 
           <div>
-            <SectionTitle aside={<SourceBadge kind="reference" compact />}>Positive selection (GenomegaMap)</SectionTitle>
+            <SectionTitle>Positive selection</SectionTitle>
             <div className="card card-pad">
               <ul className="portal-bullets">
                 <li>
@@ -224,7 +223,7 @@ export function GeneDetail({ dataset, orf }: { dataset: Dataset; orf: string }) 
                   {' '}using{' '}
                   <a href={portalGenomegaMapPaperUrl()} target="_blank" rel="noopener noreferrer">GenomegaMap</a>.
                 </li>
-                <li>Significant positive selection only if the lower 95% CI exceeds 1.0 at any codon.</li>
+                <li>A gene counts as under positive selection only where the lower 95% bound passes 1.0 at some codon.</li>
               </ul>
               <div className="table-wrap" style={{ marginTop: 12 }}>
                 <table className="table portal-summary-table">
@@ -243,11 +242,11 @@ export function GeneDetail({ dataset, orf }: { dataset: Dataset; orf: string }) 
                     ) : (
                       <>
                         <tr style={{ cursor: 'default' }}>
-                          <td>Under significant positive selection?</td>
+                          <td>Under positive selection?</td>
                           <td><b>{selectionFields.selected === undefined ? 'Not available' : selectionFields.selected ? 'YES' : 'NO'}</b></td>
                         </tr>
                         <tr style={{ cursor: 'default' }}>
-                          <td>Omega peak height (95% CI lower bound)</td>
+                          <td>Highest omega (95% lower bound)</td>
                           <td className="tabnum">
                             {selectionFields.selected === undefined && selectionFields.peak === undefined && selectionFields.lower === undefined
                               ? 'Not available'
@@ -287,10 +286,7 @@ export function GeneDetail({ dataset, orf }: { dataset: Dataset; orf: string }) 
 
         <div style={{ display: 'grid', gap: 18, alignContent: 'start' }}>
           <div className="card card-pad">
-            <div className="card-title-row">
-              <h4>pN/pS (Culviner et al.)</h4>
-              <SourceBadge kind="reference" compact />
-            </div>
+              <h4>pN/pS by lineage</h4>
             {pnps ? (
               <dl className="kv">
                 <dt>Overall</dt><dd className="tabnum">{formatPnps(pnps.overall)}</dd>
@@ -312,10 +308,7 @@ export function GeneDetail({ dataset, orf }: { dataset: Dataset; orf: string }) 
           </div>
 
           <div className="card card-pad">
-            <div className="card-title-row">
               <h4>Amino acid sequence</h4>
-              <SourceBadge kind="reference" compact />
-            </div>
             {sequence ? (
               <pre className="seq">{formatSequence(sequence)}</pre>
             ) : (
@@ -335,14 +328,11 @@ export function GeneDetail({ dataset, orf }: { dataset: Dataset; orf: string }) 
                 )}
               </p>
             )}
-            <p className="panel-note">Nucleotide sequence is available on KEGG from the portal gene page.</p>
+            <p className="panel-note">The DNA sequence is on KEGG, through the portal gene page.</p>
           </div>
 
           <div className="card card-pad">
-            <div className="card-title-row">
-              <h4>External resources</h4>
-              <SourceBadge kind="reference" compact />
-            </div>
+              <h4>This gene elsewhere</h4>
             <div className="ext-links">
               {EXTERNAL_LINKS.map((l) => (
                 <a key={l.id} className="ext-link" href={l.href(gene)} target="_blank" rel="noopener noreferrer">
@@ -356,21 +346,21 @@ export function GeneDetail({ dataset, orf }: { dataset: Dataset; orf: string }) 
       </div>
 
       <div className="section">
-        <SectionTitle aside={<><SourceLink href={ncbiRegionUrl(gene.start - 8_000, gene.end + 8_000)} title="This region in NCBI's sequence viewer">NCBI RefSeq NC_000962.3</SourceLink><SourceLink href="https://orca2.tamu.edu/U19/">TB Genome Portal</SourceLink><SourceBadge kind="reference" compact /></>}>Genomic neighbourhood</SectionTitle>
+        <SectionTitle aside={<><SourceLink href={ncbiRegionUrl(gene.start - 8_000, gene.end + 8_000)} title="This region in NCBI's sequence viewer">NCBI RefSeq NC_000962.3</SourceLink><SourceLink href="https://orca2.tamu.edu/U19/">TB Genome Portal</SourceLink></>}>Neighbouring genes</SectionTitle>
         <div className="card card-pad">
           <GenomeNeighborhood gene={gene} dataset={dataset} />
         </div>
       </div>
 
       <div className="section">
-        <SectionTitle aside={<><SourceLink href={`https://www.kegg.jp/entry/mtu:${encodeURIComponent(gene.orf)}`}>KEGG</SourceLink><SourceBadge kind="reference" compact /></>}>KEGG pathways</SectionTitle>
+        <SectionTitle aside={<><SourceLink href={`https://www.kegg.jp/entry/mtu:${encodeURIComponent(gene.orf)}`}>KEGG</SourceLink></>}>KEGG pathways</SectionTitle>
         <div className="card card-pad">
           <KeggPathways gene={gene} dataset={dataset} />
         </div>
       </div>
 
       <div className="section">
-        <SectionTitle aside={<>{accession ? <SourceLink href={uniprotRecordUrl(accession)}>UniProtKB</SourceLink> : null}<SourceLink href="https://www.ebi.ac.uk/pdbe/">PDBe</SourceLink><SourceBadge kind="reference" compact /></>}>Protein function &amp; structures</SectionTitle>
+        <SectionTitle aside={<>{accession ? <SourceLink href={uniprotRecordUrl(accession)}>UniProtKB</SourceLink> : null}<SourceLink href="https://www.ebi.ac.uk/pdbe/">PDBe</SourceLink></>}>Protein function and structures</SectionTitle>
         <div className="card card-pad">
           <ProteinPanel gene={gene} />
         </div>
@@ -378,13 +368,13 @@ export function GeneDetail({ dataset, orf }: { dataset: Dataset; orf: string }) 
 
       <div className="section split-2">
         <div>
-          <SectionTitle aside={<>{accession ? <SourceLink href={`https://alphafold.ebi.ac.uk/entry/${encodeURIComponent(accession)}`}>AlphaFold DB</SourceLink> : null}<SourceBadge kind="reference" compact /></>}>Predicted 3D structure</SectionTitle>
+          <SectionTitle aside={<>{accession ? <SourceLink href={`https://alphafold.ebi.ac.uk/entry/${encodeURIComponent(accession)}`}>AlphaFold DB</SourceLink> : null}</>}>Predicted 3D structure</SectionTitle>
           <div className="card card-pad">
             <StructureViewer gene={gene} />
           </div>
         </div>
         <div>
-          <SectionTitle aside={<><SourceLink href={stringNetworkUrl(gene.orf)}>STRING</SourceLink><SourceBadge kind="reference" compact /></>}>Interaction network</SectionTitle>
+          <SectionTitle aside={<><SourceLink href={stringNetworkUrl(gene.orf)}>STRING</SourceLink></>}>Interaction network</SectionTitle>
           <div className="card card-pad">
             <StringNetwork gene={gene} dataset={dataset} />
           </div>
@@ -408,8 +398,8 @@ export function GeneDetail({ dataset, orf }: { dataset: Dataset; orf: string }) 
 
       <div className="section">
         <Provenance>
-          Gene data comes from the TB Genome Portal. KEGG maps are refreshed weekly. UniProt, AlphaFold, PDBe and STRING load
-          live when you open the page.
+          Gene data comes from the TB Genome Portal, and KEGG maps are rebuilt every week. UniProt, AlphaFold, PDBe and STRING
+          are fetched while you read, so a slow panel is their server, not this page.
         </Provenance>
       </div>
     </div>

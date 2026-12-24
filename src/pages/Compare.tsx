@@ -120,7 +120,7 @@ export function Compare({ dataset }: { dataset: Dataset }) {
   const cols = `150px repeat(${genes.length}, minmax(260px, 1fr))`;
   const Row = ({ label, render, tall, source }: { label: string; render: (g: Gene, e: PortalGeneEnrichment | undefined) => ReactNode; tall?: boolean; source?: string }) => (
     <>
-      <div className="cmp-rowlabel"><span className="cmp-label-stack"><span>{label}</span>{source ? <span className="source-badge">{source}</span> : <SourceBadge kind="reference" compact />}</span></div>
+      <div className="cmp-rowlabel"><span className="cmp-label-stack"><span>{label}</span>{source ? <span className="source-badge">{source}</span> : null}</span></div>
       {genes.map((g) => (
         <div key={g.orf} className="cmp-cell" style={tall ? { minHeight: 46 } : undefined}>{render(g, enrichment.get(g.orf))}</div>
       ))}
@@ -178,7 +178,7 @@ export function Compare({ dataset }: { dataset: Dataset }) {
           <Row label="Positive selection" source="Portal analysis" render={(_, e) => <span>{positiveSelectionSummary(e)}</span>} />
 
           <div className="cmp-rowlabel" style={{ background: 'var(--panel-3)', textTransform: 'none', letterSpacing: 0, fontWeight: 700, color: 'var(--text)' }}>
-            <span className="cmp-label-stack"><span>TMHMM</span><SourceBadge kind="reference" compact /></span>
+            <span className="cmp-label-stack"><span>TMHMM</span></span>
           </div>
           {genes.map((g) => {
             const d = derive(g);
@@ -195,7 +195,7 @@ export function Compare({ dataset }: { dataset: Dataset }) {
           })}
 
           <div className="cmp-rowlabel" style={{ background: 'var(--panel-3)', textTransform: 'none', letterSpacing: 0, fontWeight: 700, color: 'var(--text)' }}>
-            <span className="cmp-label-stack"><span>Omega plot</span><SourceBadge kind="reference" compact /></span>
+            <span className="cmp-label-stack"><span>Omega plot</span></span>
           </div>
           {genes.map((g) => {
             const d = derive(g);
